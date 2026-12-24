@@ -79,6 +79,11 @@ h3 {
   color: #fff;
 }
 
+.button.icon {
+  padding-inline: 10px;
+  cursor: pointer;
+}
+
 .header {
   display: flex;
   align-items: center;
@@ -224,8 +229,16 @@ details p {
     min-height: 0;
   }
 
+  .header {
+    gap: 8px;
+  }
+
   .header .button {
-    padding-inline: 11px;
+    padding-inline: 10px;
     font-size: 16px;
+  }
+
+  .logo span {
+    display: none;
   }
 }
