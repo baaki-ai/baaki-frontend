@@ -17,10 +17,7 @@ export default function Header({ user }: { user: User | null | undefined }) {
         </>
       )}
       {user && (
-        <>
-          <Link className="button outline" to="/today">Today</Link>
-          <button type="button" className="button" onClick={() => signOut(auth)}>Sign out</button>
-        </>
+        <button type="button" className="button" onClick={() => signOut(auth)}>Sign out</button>
       )}
     </header>
   )

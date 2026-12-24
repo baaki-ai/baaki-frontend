@@ -13,11 +13,10 @@ export default function App() {
       <Header user={user} />
       {user === undefined ? null : (
         <Routes>
-          <Route path="/" element={<LandingPage />} />
+          <Route path="/" element={user ? <Navigate to="/today" replace /> : <LandingPage />} />
           <Route path="/sign-up" element={user ? <Navigate to="/today" replace /> : <SignInPage isNew />} />
           <Route path="/sign-in" element={user ? <Navigate to="/today" replace /> : <SignInPage isNew={false} />} />
-          <Route path="/today" element={user ? <Workspace user={user} /> : <Navigate to="/sign-in" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={user ? <Workspace user={user} /> : <Navigate to="/sign-in" replace />} />
         </Routes>
       )}
     </>

@@ -1,10 +1,14 @@
 import type { User } from 'firebase/auth'
 import { useEffect, useState } from 'react'
+import { NavLink, Navigate, Route, Routes } from 'react-router'
+import AccountPage from './AccountPage'
 import { getAccount, type Account } from './api'
+import ClientsPage from './ClientsPage'
+import RecordsPage from './RecordsPage'
 import SetupPage from './SetupPage'
 import TodayPage from './TodayPage'
 
-/** Loads the account, then shows the setup form to new people and Today to everyone else. */
+/** Loads the account, then shows the setup form to new people and the workspace to everyone else. */
 export default function Workspace({ user }: { user: User }) {
   const [account, setAccount] = useState<Account>()
   const [failed, setFailed] = useState(false)
@@ -44,5 +48,21 @@ export default function Workspace({ user }: { user: User }) {
     return <SetupPage user={user} account={account} onSaved={setAccount} />
   }
 
-  return <TodayPage account={account} />
+  return (
+    <>
+      <nav className="nav" aria-label="Workspace">
+        <NavLink to="/today">Today</NavLink>
+        <NavLink to="/records">Records</NavLink>
+        <NavLink to="/clients">Clients</NavLink>
+        <NavLink to="/account">Account</NavLink>
+      </nav>
+      <Routes>
+        <Route path="/today" element={<TodayPage account={account} />} />
+        <Route path="/records" element={<RecordsPage />} />
+        <Route path="/clients" element={<ClientsPage />} />
+        <Route path="/account" element={<AccountPage user={user} account={account} onSaved={setAccount} />} />
+        <Route path="*" element={<Navigate to="/today" replace />} />
+      </Routes>
+    </>
+  )
 }
