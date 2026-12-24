@@ -18,12 +18,8 @@ You need Node 22.12 or newer.
    npm run dev
    ```
 
-3. To sign in, start the pretend Firebase from the `baaki-backend` folder, and leave it running:
+3. To sign in, start the pretend Firebase and the backend, as the [backend README](https://github.com/baaki-ai/baaki-backend#run-locally) explains.
 
-   ```bash
-   npx -y firebase-tools@16 emulators:start --only auth --project demo-baaki
-   ```
-
-"Continue with Google" then opens a pretend Google window, where you can make up an account.
+"Continue with Google" opens a pretend Google window, where you can make up an account.
 
 Before opening a pull request, run `npm run lint` and `npm run build`.
