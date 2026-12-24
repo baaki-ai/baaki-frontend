@@ -12,5 +12,6 @@ export const auth = getAuth(
 )
 
 if (env.VITE_AUTH_EMULATOR_URL) {
-  connectAuthEmulator(auth, env.VITE_AUTH_EMULATOR_URL)
+  // The warning strip would cover buttons at the bottom of small screens
+  connectAuthEmulator(auth, env.VITE_AUTH_EMULATOR_URL, { disableWarnings: true })
 }
