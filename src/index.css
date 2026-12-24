@@ -68,9 +68,18 @@ h3 {
   border-radius: 8px;
   background: #fff;
   color: var(--cloth-dark);
+  font: inherit;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.button.primary {
+  justify-content: center;
+  border-color: var(--cloth);
+  background: var(--cloth);
+  color: #fff;
 }
 
 .button.outline {
@@ -81,7 +90,6 @@ h3 {
 
 .button.icon {
   padding-inline: 10px;
-  cursor: pointer;
 }
 
 .header {
@@ -217,6 +225,23 @@ details p {
   justify-content: space-between;
   gap: 18px;
   padding: 32px var(--side);
+}
+
+.narrow {
+  display: grid;
+  gap: 18px;
+  max-width: 460px;
+  margin: auto;
+  padding: clamp(28px, 6vw, 64px) 16px;
+}
+
+.narrow a,
+.error {
+  color: var(--margin-line);
+}
+
+.soft {
+  color: var(--ink-soft);
 }
 
 @media (max-width: 760px) {

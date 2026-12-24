@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import InvoiceRow from './InvoiceRow'
 
 const questions = [
@@ -25,7 +26,7 @@ export default function LandingPage() {
             Baaki remembers who owes you, writes the awkward message for you, and tells you what to
             do when they reply.
           </p>
-          <a className="button" href="/sign-up">Create free account</a>
+          <Link className="button" to="/sign-up">Create free account</Link>
         </div>
         <div className="ledger">
           <h2>Needs you today</h2>
@@ -70,7 +71,7 @@ export default function LandingPage() {
 
       <section className="cloth closing">
         <h2>Who still owes you?</h2>
-        <a className="button" href="/sign-up">Create free account</a>
+        <Link className="button" to="/sign-up">Create free account</Link>
       </section>
     </main>
   )
