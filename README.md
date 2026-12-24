@@ -22,4 +22,6 @@ You need Node 22.12 or newer.
 
 "Continue with Google" opens a pretend Google window, where you can make up an account.
 
-Before opening a pull request, run `npm run lint` and `npm run build`.
+Before opening a pull request, run `npm run lint`, `npm run build` and `npm test`.
+
+`npm test` clicks through the website in Chrome. It starts the pretend Firebase if it isn't running, and uses a pretend backend.
