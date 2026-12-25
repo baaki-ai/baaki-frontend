@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth'
 import { useState, type FormEvent } from 'react'
-import { InvalidFields, saveSetup, type Account, type Setup, type Tone } from './api'
+import { InvalidFields, saveSetup } from './api'
+import type { Account, Setup, Tone } from './types'
 
 const sampleMessages: Record<Tone, string> = {
   gentle: "Hi Rohan, hope you're well! Just checking that my invoice for the website design reached you.",

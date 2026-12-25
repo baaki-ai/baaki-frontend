@@ -1,17 +1,5 @@
 import type { User } from 'firebase/auth'
-
-export type Tone = 'gentle' | 'neutral' | 'firm'
-
-export type Account = {
-  userId: string
-  email: string
-  name: string | null
-  signOff: string | null
-  tone: Tone | null
-  setupComplete: boolean
-}
-
-export type Setup = { name: string; signOff: string; tone: Tone }
+import type { Account, Invoice, Setup } from './types'
 
 /** The backend refused some fields. Holds its message for each one. */
 export class InvalidFields extends Error {
@@ -30,6 +18,11 @@ export async function getAccount(user: User): Promise<Account> {
 
 export async function saveSetup(user: User, setup: Setup): Promise<Account> {
   return callApi(user, 'PUT', '/api/v1/me', setup)
+}
+
+/** Newest first. */
+export async function getInvoices(user: User): Promise<Invoice[]> {
+  return callApi(user, 'GET', '/api/v1/invoices')
 }
 
 async function callApi(user: User, method: string, path: string, body?: object) {

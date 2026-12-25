@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth'
-import type { Account } from './api'
 import SetupForm from './SetupForm'
+import type { Account } from './types'
 
 type SetupPageProps = {
   user: User

@@ -139,10 +139,26 @@ h3 {
   font-size: 17px;
 }
 
+/* Rows share these two columns, so the ledger line stays straight. */
+.invoices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .invoice-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   border-top: 1px solid var(--line);
+}
+
+.invoices li,
+.invoices .invoice-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
 }
 
 .invoice-row > * {
@@ -151,11 +167,17 @@ h3 {
 
 .invoice-row div > * {
   display: block;
+  overflow-wrap: anywhere;
 }
 
 .invoice-row small {
   color: var(--ink-soft);
   font-size: 15px;
+}
+
+.invoice-row .late {
+  color: var(--margin-line);
+  font-weight: 700;
 }
 
 .invoice-row .next-step {

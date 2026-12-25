@@ -1,19 +1,24 @@
+import { formatPaise } from './format'
+
 type InvoiceRowProps = {
   client: string
-  daysLate: number
-  amount: number
-  nextStep: string
+  work?: string
+  due: string
+  late?: boolean
+  amountPaise: number
+  nextStep?: string
 }
 
-export default function InvoiceRow({ client, daysLate, amount, nextStep }: InvoiceRowProps) {
+export default function InvoiceRow({ client, work, due, late, amountPaise, nextStep }: InvoiceRowProps) {
   return (
     <div className="invoice-row">
       <div>
         <strong>{client}</strong>
-        <small>{daysLate} days late</small>
-        <span className="next-step">{nextStep}</span>
+        {work && <span>{work}</span>}
+        <small className={late ? 'late' : undefined}>{due}</small>
+        {nextStep && <span className="next-step">{nextStep}</span>}
       </div>
-      <strong className="amount">₹{amount.toLocaleString('en-IN')}</strong>
+      <strong className="amount">{formatPaise(amountPaise)}</strong>
     </div>
   )
 }
