@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test'
-import type { Client, Invoice, NewInvoice } from '../src/types.ts'
+import type { Client, Invoice, InvoiceEvent, NewInvoice } from '../src/types.ts'
 
 const headers = { 'Access-Control-Allow-Origin': '*' }
 
@@ -32,6 +32,7 @@ export async function pretendBackend(page: Page, { setupComplete = false } = {})
 /** Keeps clients and invoices like the real backend, including saving a repeated request only once. */
 export async function pretendInvoices(page: Page, invoices: Invoice[], clients: Client[] = []) {
   const savedKeys = new Map<string, string>()
+  const history = new Map<string, InvoiceEvent[]>()
   let loseReply = false
 
   await page.route('**/api/v1/clients', (route) => {
@@ -61,6 +62,23 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
       return route.abort()
     }
     return route.fulfill({ status: 201, headers, json: {} })
+  })
+
+  await page.route('**/api/v1/invoices/*', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    const invoice = invoices.find(({ invoiceId }) => route.request().url().endsWith(`/${invoiceId}`))
+    if (!invoice) return route.fulfill({ status: 404, headers, json: {} })
+
+    const events = history.get(invoice.invoiceId) ?? [{ type: 'CREATED', createdAt: '2026-12-01T10:00:00Z' }]
+    history.set(invoice.invoiceId, events)
+    if (route.request().method() === 'PATCH') {
+      const { status, version } = route.request().postDataJSON()
+      if (version !== invoice.version) return route.fulfill({ status: 409, headers, json: {} })
+      const paid = status === 'PAID'
+      Object.assign(invoice, { status, paidOn: paid ? '2026-12-26' : null, version: version + 1 })
+      events.push({ type: paid ? 'PAID' : 'REOPENED', createdAt: new Date().toISOString() })
+    }
+    return route.fulfill({ headers, json: { invoice, history: events } })
   })
 
   return {

@@ -31,3 +31,8 @@ export type Invoice = {
   paidOn: string | null
   version: number
 }
+
+export type InvoiceEvent = { type: 'CREATED' | 'PAID' | 'REOPENED'; createdAt: string }
+
+/** The history is oldest first. */
+export type InvoiceDetails = { invoice: Invoice; history: InvoiceEvent[] }

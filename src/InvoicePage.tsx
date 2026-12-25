@@ -1,0 +1,136 @@
+import type { User } from 'firebase/auth'
+import { useCallback, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { changeStatus, Conflict, getInvoice, NotFound } from './api'
+import { describeDue, isLate } from './dueDate'
+import { formatPaise, formatTime } from './format'
+import type { Invoice, InvoiceDetails, InvoiceEvent } from './types'
+import { useLoaded } from './useLoaded'
+
+const eventNames: Record<InvoiceEvent['type'], string> = {
+  CREATED: 'Invoice added',
+  PAID: 'Marked as paid',
+  REOPENED: 'Payment undone',
+}
+
+export default function InvoicePage({ user }: { user: User }) {
+  const { invoiceId } = useParams()
+  const load = useCallback((user: User) => getInvoice(user, invoiceId!), [invoiceId])
+  const { data: details, setData: setDetails, error, tryAgain } = useLoaded(load, user)
+
+  return (
+    <main className="page">
+      <Link to="/records" className="back">← Your records</Link>
+      {error instanceof NotFound ? (
+        <>
+          <h1>We couldn't find this invoice</h1>
+          <p className="soft">Check the address, or open the invoice from your records.</p>
+        </>
+      ) : error ? (
+        <>
+          <p role="alert">We couldn't load this invoice. Check your connection and try again.</p>
+          <button type="button" className="button primary" onClick={tryAgain}>Try again</button>
+        </>
+      ) : !details ? (
+        <p role="status">Loading the invoice…</p>
+      ) : (
+        <>
+          <Summary invoice={details.invoice} />
+          <StatusButtons user={user} invoice={details.invoice} onChanged={setDetails} onReload={tryAgain} />
+          <h2>What's happened so far</h2>
+          <ul className="history">
+            {details.history.map((event) => (
+              <li key={event.createdAt}>
+                <time dateTime={event.createdAt}>{formatTime(event.createdAt)}</time>
+                {eventNames[event.type]}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </main>
+  )
+}
+
+function Summary({ invoice }: { invoice: Invoice }) {
+  return (
+    <>
+      <h1>{invoice.work}</h1>
+      <p>{invoice.clientName}</p>
+      <p className="total">{formatPaise(invoice.amountPaise)}</p>
+      <p role="status" className={isLate(invoice) ? 'late' : undefined}>{describeDue(invoice)}</p>
+    </>
+  )
+}
+
+type StatusButtonsProps = {
+  user: User
+  invoice: Invoice
+  onChanged: (details: InvoiceDetails) => void
+  onReload: () => void
+}
+
+function StatusButtons({ user, invoice, onChanged, onReload }: StatusButtonsProps) {
+  const question = useRef<HTMLDialogElement>(null)
+  const [problem, setProblem] = useState<'failed' | 'changedElsewhere'>()
+  const [saving, setSaving] = useState(false)
+
+  async function save(status: Invoice['status']) {
+    question.current?.close()
+    setProblem(undefined)
+    setSaving(true)
+    try {
+      onChanged(await changeStatus(user, invoice, status))
+    } catch (e) {
+      setProblem(e instanceof Conflict ? 'changedElsewhere' : 'failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function loadLatest() {
+    setProblem(undefined)
+    onReload()
+  }
+
+  if (problem === 'changedElsewhere') {
+    return (
+      <>
+        <p className="error" role="alert">This invoice was changed somewhere else, so nothing was saved.</p>
+        <div><button type="button" className="button primary" onClick={loadLatest}>Show the latest</button></div>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <div>
+        {invoice.status === 'PAID' ? (
+          <button type="button" className="button secondary" disabled={saving} onClick={() => save('UNPAID')}>
+            Undo payment
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button primary"
+            disabled={saving}
+            onClick={() => question.current?.showModal()}
+          >
+            Mark as paid
+          </button>
+        )}
+      </div>
+      {problem === 'failed' && (
+        <p className="error" role="alert">We couldn't save this. Check your connection and try again.</p>
+      )}
+      <dialog ref={question} aria-labelledby="question">
+        <h2 id="question">Have you received {formatPaise(invoice.amountPaise)}?</h2>
+        <p>Baaki will treat this invoice as closed. You can undo this later.</p>
+        <div className="actions">
+          <button type="button" className="button primary" onClick={() => save('PAID')}>Yes, mark as paid</button>
+          <button type="button" className="button secondary" onClick={() => question.current?.close()}>Not yet</button>
+        </div>
+      </dialog>
+    </>
+  )
+}
