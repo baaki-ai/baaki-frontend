@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { addClient, addInvoice, Conflict, getClients, InvalidFields } from './api'
 import { parseRupees } from './format'
 import TextField from './TextField'
@@ -10,6 +10,7 @@ export default function AddInvoicePage({ user }: { user: User }) {
   // Only used for suggestions, so the form still works if they can't be loaded
   const { data: clients } = useLoaded(getClients, user)
   const navigate = useNavigate()
+  const location = useLocation()
   // Every try sends the same key, so the backend saves the invoice once
   const [requestKey] = useState(() => crypto.randomUUID())
   const [form, setForm] = useState({ client: '', work: '', amount: '', dueDate: '' })
@@ -19,6 +20,12 @@ export default function AddInvoicePage({ user }: { user: User }) {
 
   function change(changes: Partial<typeof form>) {
     setForm({ ...form, ...changes })
+  }
+
+  /** Goes back to the page the user came from. The key is "default" if the form was the first page opened. */
+  function cancel() {
+    if (location.key === 'default') navigate('/records')
+    else navigate(-1)
   }
 
   async function save(event: FormEvent) {
@@ -96,9 +103,12 @@ export default function AddInvoicePage({ user }: { user: User }) {
             adding it again.
           </p>
         )}
-        <button type="submit" className="button primary" disabled={saving}>
-          {saving ? 'Saving…' : 'Save invoice'}
-        </button>
+        <div className="actions">
+          <button type="submit" className="button primary" disabled={saving}>
+            {saving ? 'Saving…' : 'Save invoice'}
+          </button>
+          <button type="button" className="button secondary" disabled={saving} onClick={cancel}>Cancel</button>
+        </div>
       </form>
     </main>
   )
