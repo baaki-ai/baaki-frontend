@@ -309,15 +309,43 @@ details p {
 }
 
 .history li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 0 0 24px 30px;
+}
+
+/* The dot for each event, filled in for the latest one */
+.history li::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: 0;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--margin-line);
+  border-radius: 50%;
+  background: var(--background);
+}
+
+.history li:last-child::before {
+  background: var(--margin-line);
+}
+
+/* The line down to the next event */
+.history li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  bottom: -5px;
+  left: 6px;
+  width: 2px;
+  background: var(--margin-line);
 }
 
 .history time {
-  min-width: 190px;
   color: var(--ink-soft);
 }
 
