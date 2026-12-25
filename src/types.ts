@@ -18,6 +18,8 @@ export type Client = {
   tone: Tone | null
 }
 
+export type ClientSummary = Client & { unpaidPaise: number }
+
 export type NewInvoice = { clientId: string; work: string; amountPaise: number; dueDate: string }
 
 export type Invoice = {

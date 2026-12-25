@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth'
 import { useState, type FormEvent } from 'react'
 import { InvalidFields, saveSetup } from './api'
 import TextField from './TextField'
+import { toneNames, tones } from './tones'
 import type { Account, Setup, Tone } from './types'
 
 const sampleMessages: Record<Tone, string> = {
@@ -9,7 +10,6 @@ const sampleMessages: Record<Tone, string> = {
   neutral: 'Hi Rohan, my invoice for the website design was due last week. When can I expect the payment?',
   firm: 'Hi Rohan, my invoice for the website design is still unpaid. Please pay it by Friday, or tell me what is holding it up.',
 }
-const tones: Tone[] = ['gentle', 'neutral', 'firm']
 
 type SetupFormProps = {
   user: User
@@ -78,7 +78,7 @@ export default function SetupForm({ user, account, buttonText, onSaved }: SetupF
               checked={setup.tone === tone}
               onChange={() => change({ tone })}
             />
-            {tone[0].toUpperCase() + tone.slice(1)}
+            {toneNames[tone]}
           </label>
         ))}
       </fieldset>
