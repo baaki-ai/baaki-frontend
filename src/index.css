@@ -287,7 +287,8 @@ details p {
   flex: 1;
 }
 
-.page h1 {
+.page h1,
+.page h2 {
   overflow-wrap: anywhere;
 }
 
@@ -318,6 +319,19 @@ details p {
 .history time {
   min-width: 190px;
   color: var(--ink-soft);
+}
+
+.clients {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clients li {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
 }
 
 dialog {

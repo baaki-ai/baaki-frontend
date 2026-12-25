@@ -37,12 +37,22 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
 
   await page.route('**/api/v1/clients', (route) => {
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
-    if (route.request().method() === 'GET') return route.fulfill({ headers, json: clients })
+    if (route.request().method() === 'GET') {
+      const summaries = clients.map((client) => ({ ...client, unpaidPaise: totalUnpaid(invoices, client) }))
+      return route.fulfill({ headers, json: summaries })
+    }
 
     const { name } = route.request().postDataJSON()
     const client = { clientId: crypto.randomUUID(), name, contact: null, tone: null }
     clients.push(client)
     return route.fulfill({ status: 201, headers, json: client })
+  })
+
+  await page.route('**/api/v1/clients/*', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    const client = clients.find(({ clientId }) => route.request().url().endsWith(`/${clientId}`))!
+    client.tone = route.request().postDataJSON().tone
+    return route.fulfill({ headers, json: client })
   })
 
   await page.route('**/api/v1/invoices', (route) => {
@@ -87,6 +97,12 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
       loseReply = true
     },
   }
+}
+
+function totalUnpaid(invoices: Invoice[], { clientId }: Client) {
+  return invoices
+    .filter((invoice) => invoice.clientId === clientId && invoice.status === 'UNPAID')
+    .reduce((total, invoice) => total + invoice.amountPaise, 0)
 }
 
 function hasToken(route: Route) {

@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth'
-import type { Account, Client, Invoice, InvoiceDetails, NewInvoice, Setup } from './types'
+import type { Account, Client, ClientSummary, Invoice, InvoiceDetails, NewInvoice, Setup, Tone } from './types'
 
 /** The backend refused some fields. Holds its message for each one. */
 export class InvalidFields extends Error {
@@ -30,8 +30,13 @@ export async function getInvoices(user: User): Promise<Invoice[]> {
   return callApi(user, 'GET', '/api/v1/invoices')
 }
 
-export async function getClients(user: User): Promise<Client[]> {
+export async function getClients(user: User): Promise<ClientSummary[]> {
   return callApi(user, 'GET', '/api/v1/clients')
+}
+
+/** Without a tone, the client follows the user's usual one. */
+export async function setClientTone(user: User, clientId: string, tone: Tone | null): Promise<Client> {
+  return callApi(user, 'PATCH', `/api/v1/clients/${clientId}`, { tone })
 }
 
 export async function addClient(user: User, name: string): Promise<Client> {

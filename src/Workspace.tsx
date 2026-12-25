@@ -45,7 +45,7 @@ export default function Workspace({ user }: { user: User }) {
         <Route path="/records" element={<RecordsPage user={user} />} />
         <Route path="/records/new" element={<AddInvoicePage user={user} />} />
         <Route path="/records/:invoiceId" element={<InvoicePage user={user} />} />
-        <Route path="/clients" element={<ClientsPage />} />
+        <Route path="/clients" element={<ClientsPage user={user} account={account} />} />
         <Route path="/account" element={<AccountPage user={user} account={account} onSaved={setAccount} />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>
