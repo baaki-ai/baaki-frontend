@@ -22,3 +22,11 @@ export function daysLate(dueDate: string) {
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   return Math.round((today - Date.parse(dueDate)) / dayLength)
 }
+
+/** Reads "45,000" or "99.50" as paise. Joins the digits instead of multiplying, because 19.99 * 100 isn't 1999. */
+export function parseRupees(text: string) {
+  const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(text.replace(/[₹,\s]/g, ''))
+  if (!match) return undefined
+  const [, rupees, paise = ''] = match
+  return Number(rupees + paise.padEnd(2, '0'))
+}

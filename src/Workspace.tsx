@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth'
 import { NavLink, Navigate, Route, Routes } from 'react-router'
 import AccountPage from './AccountPage'
+import AddInvoicePage from './AddInvoicePage'
 import { getAccount } from './api'
 import ClientsPage from './ClientsPage'
 import RecordsPage from './RecordsPage'
@@ -41,6 +42,7 @@ export default function Workspace({ user }: { user: User }) {
       <Routes>
         <Route path="/today" element={<TodayPage account={account} />} />
         <Route path="/records" element={<RecordsPage user={user} />} />
+        <Route path="/records/new" element={<AddInvoicePage user={user} />} />
         <Route path="/clients" element={<ClientsPage />} />
         <Route path="/account" element={<AccountPage user={user} account={account} onSaved={setAccount} />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
