@@ -4,6 +4,7 @@ import AccountPage from './AccountPage'
 import AddInvoicePage from './AddInvoicePage'
 import { getAccount } from './api'
 import ClientsPage from './ClientsPage'
+import InvoicePage from './InvoicePage'
 import RecordsPage from './RecordsPage'
 import SetupPage from './SetupPage'
 import TodayPage from './TodayPage'
@@ -11,9 +12,9 @@ import { useLoaded } from './useLoaded'
 
 /** Loads the account, then shows the setup form to new people and the workspace to everyone else. */
 export default function Workspace({ user }: { user: User }) {
-  const { data: account, setData: setAccount, failed, tryAgain } = useLoaded(getAccount, user)
+  const { data: account, setData: setAccount, error, tryAgain } = useLoaded(getAccount, user)
 
-  if (failed) {
+  if (error) {
     return (
       <main className="narrow">
         <h1>We couldn't open your workspace</h1>
@@ -43,6 +44,7 @@ export default function Workspace({ user }: { user: User }) {
         <Route path="/today" element={<TodayPage account={account} />} />
         <Route path="/records" element={<RecordsPage user={user} />} />
         <Route path="/records/new" element={<AddInvoicePage user={user} />} />
+        <Route path="/records/:invoiceId" element={<InvoicePage user={user} />} />
         <Route path="/clients" element={<ClientsPage />} />
         <Route path="/account" element={<AccountPage user={user} account={account} onSaved={setAccount} />} />
         <Route path="*" element={<Navigate to="/today" replace />} />

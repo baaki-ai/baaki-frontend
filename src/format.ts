@@ -4,6 +4,7 @@ const rupees = new Intl.NumberFormat('en-IN', {
   trailingZeroDisplay: 'stripIfInteger',
 })
 const longDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const shortTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 const dayLength = 24 * 60 * 60 * 1000
 
 /** 4500000 becomes ₹45,000. */
@@ -14,6 +15,11 @@ export function formatPaise(paise: number) {
 /** 2027-01-10 becomes 10 Jan 2027. */
 export function formatDate(date: string) {
   return longDate.format(new Date(date))
+}
+
+/** Shows a moment in the user's own time zone. */
+export function formatTime(time: string) {
+  return shortTime.format(new Date(time))
 }
 
 /** Counts calendar days from the due date to today. Below zero means it isn't due yet. */

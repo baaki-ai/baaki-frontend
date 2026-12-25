@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth'
-import type { Account, Client, Invoice, NewInvoice, Setup } from './types'
+import type { Account, Client, Invoice, InvoiceDetails, NewInvoice, Setup } from './types'
 
 /** The backend refused some fields. Holds its message for each one. */
 export class InvalidFields extends Error {
@@ -13,6 +13,8 @@ export class InvalidFields extends Error {
 
 /** The request doesn't fit what is already saved. */
 export class Conflict extends Error {}
+
+export class NotFound extends Error {}
 
 /** The first call for a new person also creates their account. */
 export async function getAccount(user: User): Promise<Account> {
@@ -41,6 +43,15 @@ export async function addInvoice(user: User, requestKey: string, invoice: NewInv
   await callApi(user, 'POST', '/api/v1/invoices', invoice, { 'Idempotency-Key': requestKey })
 }
 
+export async function getInvoice(user: User, invoiceId: string): Promise<InvoiceDetails> {
+  return callApi(user, 'GET', `/api/v1/invoices/${encodeURIComponent(invoiceId)}`)
+}
+
+/** Sends the version the user is looking at, so a change made elsewhere isn't overwritten. */
+export async function changeStatus(user: User, invoice: Invoice, status: Invoice['status']): Promise<InvoiceDetails> {
+  return callApi(user, 'PATCH', `/api/v1/invoices/${invoice.invoiceId}`, { status, version: invoice.version })
+}
+
 async function callApi(user: User, method: string, path: string, body?: object, headers?: Record<string, string>) {
   const response = await fetch(import.meta.env.VITE_API_URL + path, {
     method,
@@ -55,6 +66,8 @@ async function callApi(user: User, method: string, path: string, body?: object, 
     const { errors } = await response.json()
     if (errors) throw new InvalidFields(errors)
   }
+  // Opening an address with a broken ID gets a 400
+  if (response.status === 404 || (response.status === 400 && method === 'GET')) throw new NotFound()
   if (response.status === 409) throw new Conflict()
   if (!response.ok) {
     throw new Error(`${method} ${path} failed with status ${response.status}`)
