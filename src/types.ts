@@ -11,6 +11,15 @@ export type Account = {
 
 export type Setup = { name: string; signOff: string; tone: Tone }
 
+export type Client = {
+  clientId: string
+  name: string
+  contact: string | null
+  tone: Tone | null
+}
+
+export type NewInvoice = { clientId: string; work: string; amountPaise: number; dueDate: string }
+
 export type Invoice = {
   invoiceId: string
   clientId: string

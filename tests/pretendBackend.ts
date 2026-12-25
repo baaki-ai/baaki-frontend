@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test'
-import type { Invoice } from '../src/types.ts'
+import type { Client, Invoice, NewInvoice } from '../src/types.ts'
 
 const headers = { 'Access-Control-Allow-Origin': '*' }
 
@@ -29,11 +29,46 @@ export async function pretendBackend(page: Page, { setupComplete = false } = {})
   })
 }
 
-/** Answers the list of invoices. */
-export async function pretendInvoices(page: Page, invoices: Invoice[]) {
-  await page.route('**/api/v1/invoices', (route) =>
-    route.fulfill(hasToken(route) ? { headers, json: invoices } : { status: 401, headers }),
-  )
+/** Keeps clients and invoices like the real backend, including saving a repeated request only once. */
+export async function pretendInvoices(page: Page, invoices: Invoice[], clients: Client[] = []) {
+  const savedKeys = new Map<string, string>()
+  let loseReply = false
+
+  await page.route('**/api/v1/clients', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    if (route.request().method() === 'GET') return route.fulfill({ headers, json: clients })
+
+    const { name } = route.request().postDataJSON()
+    const client = { clientId: crypto.randomUUID(), name, contact: null, tone: null }
+    clients.push(client)
+    return route.fulfill({ status: 201, headers, json: client })
+  })
+
+  await page.route('**/api/v1/invoices', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    if (route.request().method() === 'GET') return route.fulfill({ headers, json: invoices })
+
+    const key = route.request().headers()['idempotency-key']
+    const details = route.request().postData()!
+    if (savedKeys.has(key)) return route.fulfill({ status: savedKeys.get(key) === details ? 201 : 409, headers, json: {} })
+
+    savedKeys.set(key, details)
+    const invoice: NewInvoice = JSON.parse(details)
+    const clientName = clients.find((client) => client.clientId === invoice.clientId)!.name
+    invoices.unshift({ ...invoice, invoiceId: key, clientName, status: 'UNPAID', paidOn: null, version: 1 })
+    if (loseReply) {
+      loseReply = false
+      return route.abort()
+    }
+    return route.fulfill({ status: 201, headers, json: {} })
+  })
+
+  return {
+    /** The next invoice is saved, but the connection drops before the reply arrives. */
+    loseNextReply() {
+      loseReply = true
+    },
+  }
 }
 
 function hasToken(route: Route) {

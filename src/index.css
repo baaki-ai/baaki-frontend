@@ -262,6 +262,14 @@ details p {
   padding: 26px max(4vw, 16px) 44px;
 }
 
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .nav {
   display: flex;
   gap: 4px;

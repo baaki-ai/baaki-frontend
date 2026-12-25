@@ -1,5 +1,6 @@
 import type { User } from 'firebase/auth'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { getInvoices } from './api'
 import { daysLate, formatDate } from './format'
 import InvoiceRow from './InvoiceRow'
@@ -14,7 +15,10 @@ export default function RecordsPage({ user }: { user: User }) {
 
   return (
     <main className="page">
-      <h1>Your records</h1>
+      <div className="title">
+        <h1>Your records</h1>
+        <Link to="/records/new" className="button primary">Add invoice</Link>
+      </div>
       {failed ? (
         <>
           <p role="alert">We couldn't load your invoices. Check your connection and try again.</p>

@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import type { Invoice } from '../src/types.ts'
-import { pretendBackend, pretendInvoices } from './pretendBackend.ts'
-import { continueWithGoogle } from './signIn.ts'
+import { pretendInvoices } from './pretendBackend.ts'
+import { openWorkspace } from './signIn.ts'
 
 const invoice: Invoice = {
   invoiceId: '1',
@@ -20,7 +20,7 @@ const paid: Invoice = { ...invoice, invoiceId: '4', clientName: 'Acme', status: 
 
 test('shows every invoice, and filters them', async ({ page }) => {
   await pretendInvoices(page, [invoice, upcoming, today, paid])
-  await openRecords(page)
+  await openWorkspace(page, 'Records')
 
   const rows = page.getByRole('listitem')
   await expect(rows).toHaveText([
@@ -38,14 +38,14 @@ test('shows every invoice, and filters them', async ({ page }) => {
 
 test('explains an empty list', async ({ page }) => {
   await pretendInvoices(page, [])
-  await openRecords(page)
+  await openWorkspace(page, 'Records')
 
   await expect(page.getByText('No invoices yet')).toBeVisible()
 })
 
 test('explains an empty filter', async ({ page }) => {
   await pretendInvoices(page, [invoice])
-  await openRecords(page)
+  await openWorkspace(page, 'Records')
 
   await page.getByText('Paid', { exact: true }).click()
   await expect(page.getByText('No paid invoices.')).toBeVisible()
@@ -53,7 +53,7 @@ test('explains an empty filter', async ({ page }) => {
 
 test('can try again after a failure', async ({ page }) => {
   await page.route('**/api/v1/invoices', (route) => route.abort())
-  await openRecords(page)
+  await openWorkspace(page, 'Records')
   await expect(page.getByRole('alert')).toContainText("We couldn't load your invoices")
 
   await page.unroute('**/api/v1/invoices')
@@ -61,13 +61,6 @@ test('can try again after a failure', async ({ page }) => {
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('listitem')).toHaveCount(1)
 })
-
-async function openRecords(page: Page) {
-  await pretendBackend(page, { setupComplete: true })
-  await page.goto('/sign-in')
-  await continueWithGoogle(page)
-  await page.getByRole('link', { name: 'Records' }).click()
-}
 
 /** Today's date moved by some days, as 2027-01-10. */
 function daysFromToday(days: number) {

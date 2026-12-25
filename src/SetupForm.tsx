@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth'
 import { useState, type FormEvent } from 'react'
 import { InvalidFields, saveSetup } from './api'
+import TextField from './TextField'
 import type { Account, Setup, Tone } from './types'
 
 const sampleMessages: Record<Tone, string> = {
@@ -91,31 +92,5 @@ export default function SetupForm({ user, account, buttonText, onSaved }: SetupF
         {saving ? 'Saving…' : buttonText}
       </button>
     </form>
-  )
-}
-
-type TextFieldProps = {
-  id: string
-  label: string
-  value: string
-  error?: string
-  onChange: (value: string) => void
-}
-
-function TextField({ id, label, value, error, onChange }: TextFieldProps) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        value={value}
-        required
-        maxLength={100}
-        aria-invalid={!!error}
-        aria-describedby={error && `${id}-error`}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {error && <p className="error" id={`${id}-error`} role="alert">This {error}</p>}
-    </div>
   )
 }

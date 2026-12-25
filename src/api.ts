@@ -1,15 +1,18 @@
 import type { User } from 'firebase/auth'
-import type { Account, Invoice, Setup } from './types'
+import type { Account, Client, Invoice, NewInvoice, Setup } from './types'
 
 /** The backend refused some fields. Holds its message for each one. */
 export class InvalidFields extends Error {
-  readonly messages: Partial<Record<keyof Setup, string>>
+  readonly messages: Partial<Record<string, string>>
 
-  constructor(messages: Partial<Record<keyof Setup, string>>) {
+  constructor(messages: Partial<Record<string, string>>) {
     super('Some fields are not valid')
     this.messages = messages
   }
 }
+
+/** The request doesn't fit what is already saved. */
+export class Conflict extends Error {}
 
 /** The first call for a new person also creates their account. */
 export async function getAccount(user: User): Promise<Account> {
@@ -25,12 +28,26 @@ export async function getInvoices(user: User): Promise<Invoice[]> {
   return callApi(user, 'GET', '/api/v1/invoices')
 }
 
-async function callApi(user: User, method: string, path: string, body?: object) {
+export async function getClients(user: User): Promise<Client[]> {
+  return callApi(user, 'GET', '/api/v1/clients')
+}
+
+export async function addClient(user: User, name: string): Promise<Client> {
+  return callApi(user, 'POST', '/api/v1/clients', { name })
+}
+
+/** Repeating a request with the same key saves the invoice only once. */
+export async function addInvoice(user: User, requestKey: string, invoice: NewInvoice): Promise<void> {
+  await callApi(user, 'POST', '/api/v1/invoices', invoice, { 'Idempotency-Key': requestKey })
+}
+
+async function callApi(user: User, method: string, path: string, body?: object, headers?: Record<string, string>) {
   const response = await fetch(import.meta.env.VITE_API_URL + path, {
     method,
     headers: {
       Authorization: `Bearer ${await user.getIdToken()}`,
       ...(body && { 'Content-Type': 'application/json' }),
+      ...headers,
     },
     body: body && JSON.stringify(body),
   })
@@ -38,6 +55,7 @@ async function callApi(user: User, method: string, path: string, body?: object) 
     const { errors } = await response.json()
     if (errors) throw new InvalidFields(errors)
   }
+  if (response.status === 409) throw new Conflict()
   if (!response.ok) {
     throw new Error(`${method} ${path} failed with status ${response.status}`)
   }
