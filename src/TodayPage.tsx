@@ -1,4 +1,4 @@
-import type { Account } from './api'
+import type { Account } from './types'
 
 export default function TodayPage({ account }: { account: Account }) {
   return (
