@@ -38,14 +38,14 @@ export default function InvoicePage({ user }: { user: User }) {
           <Summary invoice={details.invoice} />
           <StatusButtons user={user} invoice={details.invoice} onChanged={setDetails} onReload={tryAgain} />
           <h2>What's happened so far</h2>
-          <ul className="history">
+          <ol className="history">
             {details.history.map((event) => (
               <li key={event.createdAt}>
+                <strong>{eventNames[event.type]}</strong>
                 <time dateTime={event.createdAt}>{formatTime(event.createdAt)}</time>
-                {eventNames[event.type]}
               </li>
             ))}
-          </ul>
+          </ol>
         </>
       )}
     </main>
