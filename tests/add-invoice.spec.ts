@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Client, Invoice } from '../src/types.ts'
-import { pretendInvoices } from './pretendBackend.ts'
+import { pretendBackend, pretendInvoices } from './pretendBackend.ts'
 import { openWorkspace } from './signIn.ts'
 
 const bluepeak: Client = { clientId: 'c1', name: 'Bluepeak Interiors', contact: null, tone: null }
@@ -57,6 +57,26 @@ test('says so when an earlier try was saved with other details', async ({ page }
 
   await expect(page.getByRole('alert')).toContainText('Your earlier try was saved, with different details')
   expect(invoices.map((invoice) => invoice.amountPaise)).toEqual([4500000])
+})
+
+test('cancelling goes back without saving', async ({ page }) => {
+  await page.getByRole('link', { name: 'Today' }).click()
+  await page.getByRole('link', { name: 'Add invoice' }).click()
+  await fillIn(page, {})
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(page).toHaveURL('/today')
+  expect(invoices).toEqual([])
+})
+
+test('cancelling opens Records when the form was the first page', async ({ context }) => {
+  const newTab = await context.newPage()
+  await pretendBackend(newTab, { setupComplete: true })
+  await pretendInvoices(newTab, invoices, clients)
+  await newTab.goto('/records/new')
+  await newTab.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(newTab).toHaveURL('/records')
 })
 
 for (const amount of ['abc', '12.345', '-5', '45.000,50']) {
