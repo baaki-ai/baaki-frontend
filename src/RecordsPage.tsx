@@ -2,8 +2,7 @@ import type { User } from 'firebase/auth'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { getInvoices } from './api'
-import { describeDue, isLate } from './dueDate'
-import InvoiceRow from './InvoiceRow'
+import InvoiceLinks from './InvoiceLinks'
 import { useLoaded } from './useLoaded'
 import type { Invoice } from './types'
 
@@ -51,21 +50,7 @@ function InvoiceList({ invoices }: { invoices: Invoice[] }) {
         ))}
       </fieldset>
       {shown.length === 0 && <p className="soft">No {filter.toLowerCase()} invoices.</p>}
-      <ul className="invoices">
-        {shown.map((invoice) => (
-          <li key={invoice.invoiceId}>
-            <Link to={`/records/${invoice.invoiceId}`}>
-              <InvoiceRow
-                client={invoice.clientName}
-                work={invoice.work}
-                due={describeDue(invoice)}
-                late={isLate(invoice)}
-                amountPaise={invoice.amountPaise}
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <InvoiceLinks invoices={shown} showClient />
     </>
   )
 }

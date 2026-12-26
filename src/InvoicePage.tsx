@@ -56,7 +56,7 @@ function Summary({ invoice }: { invoice: Invoice }) {
   return (
     <>
       <h1>{invoice.work}</h1>
-      <p>{invoice.clientName}</p>
+      <p><Link to={`/clients/${invoice.clientId}`}>{invoice.clientName}</Link></p>
       <p className="total">{formatPaise(invoice.amountPaise)}</p>
       <p role="status" className={isLate(invoice) ? 'late' : undefined}>{describeDue(invoice)}</p>
     </>

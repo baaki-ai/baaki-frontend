@@ -29,6 +29,9 @@ test('shows every invoice, and filters them', async ({ page }) => {
     'NorthlineWebsite designDue today₹45,000',
     'AcmeWebsite designPaid on 26 Dec 2026₹45,000',
   ])
+  // Only a late invoice stands out in red
+  await expect(page.getByText('5 days late')).toHaveCSS('color', 'rgb(169, 20, 44)')
+  await expect(page.getByText('Due today')).not.toHaveCSS('color', 'rgb(169, 20, 44)')
 
   await page.getByText('Paid', { exact: true }).click()
   await expect(rows).toContainText(['Acme'])
