@@ -43,7 +43,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     }
 
     const { name } = route.request().postDataJSON()
-    const client = { clientId: crypto.randomUUID(), name, contact: null, tone: null }
+    const client = { clientId: crypto.randomUUID(), name, contactPerson: null, contact: null, tone: null }
     clients.push(client)
     return route.fulfill({ status: 201, headers, json: client })
   })
@@ -52,6 +52,17 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
     const client = clients.find(({ clientId }) => route.request().url().endsWith(`/${clientId}`))!
     client.tone = route.request().postDataJSON().tone
+    return route.fulfill({ headers, json: client })
+  })
+
+  await page.route('**/api/v1/clients/*/contact', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    const client = clients.find(({ clientId }) => route.request().url().endsWith(`/${clientId}/contact`))!
+    const change = route.request().postDataJSON()
+    if (change.contact === '12') {
+      return route.fulfill({ status: 400, headers, json: { errors: { contact: 'must be an email or a phone number' } } })
+    }
+    Object.assign(client, change)
     return route.fulfill({ headers, json: client })
   })
 

@@ -14,6 +14,7 @@ export type Setup = { name: string; signOff: string; tone: Tone }
 export type Client = {
   clientId: string
   name: string
+  contactPerson: string | null
   contact: string | null
   tone: Tone | null
 }

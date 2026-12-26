@@ -15,38 +15,118 @@ const website: Invoice = {
   version: 1,
 }
 const logo: Invoice = { ...website, invoiceId: 'i2', work: 'Logo', amountPaise: 1850000 }
-const menu: Invoice = { ...website, invoiceId: 'i3', clientId: 'c2', status: 'PAID', paidOn: '2026-12-26' }
+const menu: Invoice = {
+  ...website,
+  invoiceId: 'i3',
+  clientId: 'c2',
+  work: 'Menu design',
+  amountPaise: 900000,
+  status: 'PAID',
+  paidOn: '2026-12-26',
+}
 let bluepeak: Client
+let clients: Client[]
 
 test.beforeEach(async ({ page }) => {
-  bluepeak = { clientId: 'c1', name: 'Bluepeak Interiors', contact: null, tone: null }
-  const kettle: Client = { clientId: 'c2', name: 'Kettle & Co', contact: null, tone: 'firm' }
-  await pretendInvoices(page, [website, logo, menu], [bluepeak, kettle])
+  bluepeak = { clientId: 'c1', name: 'Bluepeak Interiors', contactPerson: null, contact: null, tone: null }
+  const kettle: Client = { clientId: 'c2', name: 'Kettle & Co', contactPerson: null, contact: null, tone: 'firm' }
+  clients = [bluepeak, kettle]
+  await pretendInvoices(page, [website, logo, menu], clients)
   await openWorkspace(page, 'Clients')
 })
 
-test('shows what each client owes, and their tone', async ({ page }) => {
-  const clients = page.getByRole('listitem')
-
-  await expect(clients.nth(0)).toContainText('Bluepeak InteriorsOwes ₹63,500')
-  await expect(tone(page, 'Bluepeak Interiors', 'My usual (gentle)')).toBeChecked()
-  await expect(clients.nth(1)).toContainText('Kettle & CoOwes nothing')
-  await expect(tone(page, 'Kettle & Co', 'Firm')).toBeChecked()
+test('lists what each client owes', async ({ page }) => {
+  await expect(page.getByRole('listitem')).toHaveText(['Bluepeak InteriorsOwes ₹63,500', 'Kettle & CoOwes nothing'])
 })
 
-test('saves a tone for one client, and goes back to the usual one', async ({ page }) => {
-  await tone(page, 'Bluepeak Interiors', 'Neutral').check({ force: true })
+test('opens a client with only their invoices', async ({ page }) => {
+  await openClient(page, 'Kettle & Co')
+
+  await expect(page.getByText('Owes nothing')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Firm' })).toBeChecked()
+  await expect(page.getByRole('listitem')).toHaveText(['Menu designPaid on 26 Dec 2026₹9,000'])
+
+  await page.getByRole('link', { name: 'Your clients' }).click()
+  await expect(page).toHaveURL('/clients')
+})
+
+test('adds a contact, corrects it and clears it', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await page.getByRole('button', { name: 'Add contact' }).click()
+  await page.getByLabel('Contact person').fill(' Rohan ')
+  await page.getByLabel('Phone or email').fill('12')
+  await page.getByRole('button', { name: 'Save contact' }).click()
+  await expect(page.getByLabel('Phone or email')).toHaveAccessibleDescription('This must be an email or a phone number')
+
+  await page.getByLabel('Phone or email').fill('98765 43210')
+  await page.getByRole('button', { name: 'Save contact' }).click()
+  await expect(page.getByText('98765 43210')).toBeVisible()
+  expect(bluepeak).toMatchObject({ contactPerson: 'Rohan', contact: '98765 43210' })
+
+  await page.getByRole('button', { name: 'Change contact' }).click()
+  await page.getByLabel('Contact person').fill('')
+  await page.getByRole('button', { name: 'Save contact' }).click()
+  await expect(page.getByRole('button', { name: 'Change contact' })).toBeVisible()
+  expect(bluepeak).toMatchObject({ contactPerson: null, contact: '98765 43210' })
+})
+
+test('cancelling keeps the old contact', async ({ page }) => {
+  bluepeak.contactPerson = 'Rohan'
+  await openClient(page, 'Bluepeak Interiors')
+  await page.getByRole('button', { name: 'Change contact' }).click()
+  await page.getByLabel('Contact person').fill('Meera')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(page.getByText('Rohan')).toBeVisible()
+  expect(bluepeak.contactPerson).toBe('Rohan')
+})
+
+test('keeps what was typed when saving the contact fails', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await page.route('**/api/v1/clients/*/contact', (route) => route.abort())
+  await page.getByRole('button', { name: 'Add contact' }).click()
+  await page.getByLabel('Contact person').fill('Rohan')
+  await page.getByRole('button', { name: 'Save contact' }).click()
+
+  await expect(page.getByRole('alert')).toContainText("We couldn't save this")
+  await expect(page.getByLabel('Contact person')).toHaveValue('Rohan')
+})
+
+test('adds an invoice for this client, even if another has the same name', async ({ page }) => {
+  clients.unshift({ ...bluepeak, clientId: 'c0' })
+  await openClient(page, 'Bluepeak Interiors Owes ₹63,500')
+  await page.getByRole('link', { name: 'Add invoice' }).click()
+  await expect(page.getByLabel('Client')).toHaveValue('Bluepeak Interiors')
+  await page.getByLabel('What was the work?').fill('Business cards')
+  await page.getByLabel('Amount in rupees').fill('1,000')
+  await page.getByLabel('Payment due on').fill('2099-03-01')
+  await page.getByRole('button', { name: 'Save invoice' }).click()
+
+  await expect(page).toHaveURL('/clients/c1')
+  await expect(page.getByRole('listitem')).toHaveCount(3)
+  await expect(page.getByText('Owes ₹64,500')).toBeVisible()
+})
+
+test('explains a client that cannot be found', async ({ page }) => {
+  await page.goto('/clients/unknown')
+
+  await expect(page.getByRole('heading', { name: "We couldn't find this client" })).toBeVisible()
+})
+
+test('saves a tone, and goes back to the usual one', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await tone(page, 'Neutral').check({ force: true })
   await expect.poll(() => bluepeak.tone).toBe('neutral')
 
   await page.reload()
-  await expect(tone(page, 'Bluepeak Interiors', 'Neutral')).toBeChecked()
-  await expect(tone(page, 'Kettle & Co', 'Firm')).toBeChecked()
+  await expect(tone(page, 'Neutral')).toBeChecked()
 
-  await tone(page, 'Bluepeak Interiors', 'My usual (gentle)').check({ force: true })
+  await tone(page, 'My usual (gentle)').check({ force: true })
   await expect.poll(() => bluepeak.tone).toBe(null)
 })
 
 test('keeps the last choice when the user changes their mind quickly', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
   let requests = 0
   await page.route('**/api/v1/clients/*', async (route) => {
     // The first request is slow, so it would arrive last if both were sent together
@@ -54,25 +134,31 @@ test('keeps the last choice when the user changes their mind quickly', async ({ 
     await route.fallback()
   })
 
-  await tone(page, 'Bluepeak Interiors', 'Neutral').check({ force: true })
-  await tone(page, 'Bluepeak Interiors', 'Firm').check({ force: true })
+  await tone(page, 'Neutral').check({ force: true })
+  await tone(page, 'Firm').check({ force: true })
 
   await expect.poll(() => requests).toBe(2)
   await page.waitForTimeout(700)
   expect(requests).toBe(2)
   expect(bluepeak.tone).toBe('firm')
-  await expect(tone(page, 'Bluepeak Interiors', 'Firm')).toBeChecked()
+  await expect(tone(page, 'Firm')).toBeChecked()
 })
 
 test('goes back to the saved tone when saving fails', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
   await page.route('**/api/v1/clients/*', (route) => route.abort())
 
-  await page.getByRole('group', { name: 'Tone for Bluepeak Interiors' }).getByText('Firm').click()
+  await page.getByRole('group', { name: 'Tone' }).getByText('Firm').click()
 
   await expect(page.getByRole('alert')).toContainText("We couldn't save the tone")
-  await expect(tone(page, 'Bluepeak Interiors', 'My usual (gentle)')).toBeChecked()
+  await expect(tone(page, 'My usual (gentle)')).toBeChecked()
 })
 
-function tone(page: Page, client: string, name: string) {
-  return page.getByRole('group', { name: `Tone for ${client}` }).getByRole('radio', { name })
+async function openClient(page: Page, name: string) {
+  await page.getByRole('link', { name }).click()
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Your clients')
+}
+
+function tone(page: Page, name: string) {
+  return page.getByRole('radio', { name })
 }

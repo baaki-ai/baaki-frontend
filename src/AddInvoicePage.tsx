@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { addClient, addInvoice, Conflict, getClients, InvalidFields } from './api'
 import { parseRupees } from './format'
 import TextField from './TextField'
+import type { Client } from './types'
 import { useLoaded } from './useLoaded'
 
 export default function AddInvoicePage({ user }: { user: User }) {
@@ -11,9 +12,11 @@ export default function AddInvoicePage({ user }: { user: User }) {
   const { data: clients } = useLoaded(getClients, user)
   const navigate = useNavigate()
   const location = useLocation()
+  // Set when the form was opened from a client's page
+  const openedFrom: Client | undefined = location.state?.client
   // Every try sends the same key, so the backend saves the invoice once
   const [requestKey] = useState(() => crypto.randomUUID())
-  const [form, setForm] = useState({ client: '', work: '', amount: '', dueDate: '' })
+  const [form, setForm] = useState({ client: openedFrom?.name ?? '', work: '', amount: '', dueDate: '' })
   const [wrong, setWrong] = useState<InvalidFields['messages']>({})
   const [problem, setProblem] = useState<'failed' | 'savedBefore'>()
   const [saving, setSaving] = useState(false)
@@ -39,9 +42,12 @@ export default function AddInvoicePage({ user }: { user: User }) {
     }
     setSaving(true)
     try {
-      const clientId = await findOrAddClient(user, form.client)
+      const clientId =
+        openedFrom && simplify(form.client) === simplify(openedFrom.name)
+          ? openedFrom.clientId
+          : await findOrAddClient(user, form.client)
       await addInvoice(user, requestKey, { clientId, work: form.work, amountPaise, dueDate: form.dueDate })
-      navigate('/records')
+      navigate(clientId === openedFrom?.clientId ? `/clients/${clientId}` : '/records')
     } catch (e) {
       if (e instanceof InvalidFields) setWrong(e.messages)
       else setProblem(e instanceof Conflict ? 'savedBefore' : 'failed')

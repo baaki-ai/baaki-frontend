@@ -3,7 +3,7 @@ import type { Client, Invoice } from '../src/types.ts'
 import { pretendBackend, pretendInvoices } from './pretendBackend.ts'
 import { openWorkspace } from './signIn.ts'
 
-const bluepeak: Client = { clientId: 'c1', name: 'Bluepeak Interiors', contact: null, tone: null }
+const bluepeak: Client = { clientId: 'c1', name: 'Bluepeak Interiors', contactPerson: null, contact: null, tone: null }
 let clients: Client[]
 let invoices: Invoice[]
 let backend: Awaited<ReturnType<typeof pretendInvoices>>

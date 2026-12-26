@@ -39,6 +39,16 @@ export async function setClientTone(user: User, clientId: string, tone: Tone | n
   return callApi(user, 'PATCH', `/api/v1/clients/${clientId}`, { tone })
 }
 
+/** Null clears a value. */
+export async function saveContact(
+  user: User,
+  clientId: string,
+  contactPerson: string | null,
+  contact: string | null,
+): Promise<Client> {
+  return callApi(user, 'PUT', `/api/v1/clients/${clientId}/contact`, { contactPerson, contact })
+}
+
 export async function addClient(user: User, name: string): Promise<Client> {
   return callApi(user, 'POST', '/api/v1/clients', { name })
 }

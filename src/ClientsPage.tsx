@@ -1,15 +1,10 @@
 import type { User } from 'firebase/auth'
 import { Link } from 'react-router'
-import { getClients, setClientTone } from './api'
-import { formatPaise } from './format'
-import { toneNames, tones } from './tones'
-import type { Account, ClientSummary } from './types'
-import { useAutoSave } from './useAutoSave'
+import { getClients } from './api'
+import Owed from './Owed'
 import { useLoaded } from './useLoaded'
 
-type ClientsPageProps = { user: User; account: Account }
-
-export default function ClientsPage({ user, account }: ClientsPageProps) {
+export default function ClientsPage({ user }: { user: User }) {
   const { data: clients, error, tryAgain } = useLoaded(getClients, user)
 
   return (
@@ -31,41 +26,14 @@ export default function ClientsPage({ user, account }: ClientsPageProps) {
         <ul className="clients">
           {clients.map((client) => (
             <li key={client.clientId}>
-              <ClientCard user={user} account={account} client={client} />
+              <Link to={`/clients/${client.clientId}`} className="title">
+                <h2>{client.name}</h2>
+                <Owed paise={client.unpaidPaise} />
+              </Link>
             </li>
           ))}
         </ul>
       )}
     </main>
-  )
-}
-
-function ClientCard({ user, account, client }: ClientsPageProps & { client: ClientSummary }) {
-  const { value: tone, choose, failed } = useAutoSave(client.tone, (tone) => setClientTone(user, client.clientId, tone))
-
-  return (
-    <>
-      <div className="title">
-        <h2>{client.name}</h2>
-        <p>{client.unpaidPaise === 0 ? 'Owes nothing' : <>Owes <strong>{formatPaise(client.unpaidPaise)}</strong></>}</p>
-      </div>
-      <fieldset aria-label={`Tone for ${client.name}`}>
-        <legend>Tone</legend>
-        {[null, ...tones].map((choice) => (
-          <label key={choice} className="choice">
-            <input
-              type="radio"
-              name={`tone-${client.clientId}`}
-              checked={tone === choice}
-              onChange={() => choose(choice)}
-            />
-            {choice ? toneNames[choice] : `My usual (${account.tone})`}
-          </label>
-        ))}
-      </fieldset>
-      {failed && (
-        <p className="error" role="alert">We couldn't save the tone. Check your connection and choose again.</p>
-      )}
-    </>
   )
 }
