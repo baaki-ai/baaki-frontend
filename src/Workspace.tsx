@@ -42,7 +42,7 @@ export default function Workspace({ user }: { user: User }) {
         <NavLink to="/account">Account</NavLink>
       </nav>
       <Routes>
-        <Route path="/today" element={<TodayPage account={account} />} />
+        <Route path="/today" element={<TodayPage user={user} account={account} />} />
         <Route path="/records" element={<RecordsPage user={user} />} />
         <Route path="/records/new" element={<AddInvoicePage user={user} />} />
         <Route path="/records/:invoiceId" element={<InvoicePage user={user} />} />

@@ -22,11 +22,11 @@ export function formatTime(time: string) {
   return shortTime.format(new Date(time))
 }
 
-/** Counts calendar days from the due date to today. Below zero means it isn't due yet. */
-export function daysLate(dueDate: string) {
+/** Counts calendar days from a date to today. Below zero means the date is still to come. */
+export function daysLate(date: string) {
   const now = new Date()
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
-  return Math.round((today - Date.parse(dueDate)) / dayLength)
+  return Math.round((today - Date.parse(date)) / dayLength)
 }
 
 /** Reads "45,000" or "99.50" as paise. Joins the digits instead of multiplying, because 19.99 * 100 isn't 1999. */

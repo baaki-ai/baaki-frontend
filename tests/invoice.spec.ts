@@ -15,6 +15,7 @@ test.beforeEach(async ({ page }) => {
     dueDate: '2099-03-01',
     status: 'UNPAID',
     paidOn: null,
+    nextCheckOn: '2099-03-02',
     version: 1,
   }
   await pretendInvoices(page, [invoice])
@@ -39,6 +40,18 @@ test('marks an invoice as paid, and undoes it', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Your records' }).click()
   await expect(page).toHaveURL('/records')
+})
+
+test('leaving before the payment is saved still shows it as paid', async ({ page }) => {
+  await page.route('**/api/v1/invoices/*', async (route) => {
+    await new Promise((done) => setTimeout(done, 500))
+    await route.fallback()
+  })
+  await page.getByRole('button', { name: 'Mark as paid' }).click()
+  await page.getByRole('button', { name: 'Yes, mark as paid' }).click()
+  await page.getByRole('link', { name: 'Your records' }).click()
+
+  await expect(page.getByRole('listitem')).toContainText('Paid on 26 Dec 2026')
 })
 
 test('answering "Not yet" changes nothing', async ({ page }) => {

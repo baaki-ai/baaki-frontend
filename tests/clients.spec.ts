@@ -12,6 +12,7 @@ const website: Invoice = {
   dueDate: '2099-03-01',
   status: 'UNPAID',
   paidOn: null,
+  nextCheckOn: '2099-03-02',
   version: 1,
 }
 const logo: Invoice = { ...website, invoiceId: 'i2', work: 'Logo', amountPaise: 1850000 }

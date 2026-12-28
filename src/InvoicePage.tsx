@@ -11,6 +11,11 @@ const eventNames: Record<InvoiceEvent['type'], string> = {
   CREATED: 'Invoice added',
   PAID: 'Marked as paid',
   REOPENED: 'Payment undone',
+  REMINDER_SENT: 'Reminder sent',
+  CLIENT_PROMISED: 'Client promised to pay',
+  CLIENT_REPORTED_PROBLEM: 'Client reported a problem',
+  CLIENT_SAYS_PAID: "Client says it's paid",
+  CLIENT_REPLIED: 'Client replied',
 }
 
 export default function InvoicePage({ user }: { user: User }) {
