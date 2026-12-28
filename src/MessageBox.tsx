@@ -1,37 +1,28 @@
 import type { User } from 'firebase/auth'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
-import { Conflict, getClients, getDrafts, NotFound, recordSent } from './api'
+import { getClients, getDrafts, NotFound } from './api'
 import { contactLink } from './contactLink'
 import { formatDate } from './format'
+import type { OpenedMessage } from './openedMessage'
 import { formatContact } from './phone'
-import SentQuestion from './SentQuestion'
 import ToneField from './ToneField'
-import type { Client, Drafts, Invoice, InvoiceDetails, SentMessage, Tone } from './types'
+import type { Client, Drafts, Invoice, Tone } from './types'
 import { useLoaded } from './useLoaded'
 
 type MessageBoxProps = {
   user: User
   invoice: Invoice
-  onSent: (details: InvoiceDetails) => void
+  waiting: boolean
+  onOpened: (message: OpenedMessage) => void
   onReload: () => void
 }
 
-export default function MessageBox({ user, invoice, onSent, onReload }: MessageBoxProps) {
+export default function MessageBox({ user, invoice, waiting, onOpened, onReload }: MessageBoxProps) {
   const { invoiceId, clientId } = invoice
   const load = useCallback((user: User) => loadMessage(user, invoiceId, clientId), [invoiceId, clientId])
   const { data, error, tryAgain } = useLoaded(load, user)
-  const [result, setResult] = useState<'saved' | 'paidElsewhere'>()
-
-  async function save(requestKey: string, message: SentMessage) {
-    try {
-      onSent(await recordSent(user, requestKey, invoiceId, message))
-      setResult('saved')
-    } catch (e) {
-      if (!(e instanceof Conflict)) throw e
-      setResult('paidElsewhere')
-    }
-  }
+  const [writing, setWriting] = useState(!waiting)
 
   function reload() {
     tryAgain()
@@ -42,12 +33,14 @@ export default function MessageBox({ user, invoice, onSent, onReload }: MessageB
   return (
     <>
       <h2>Message {invoice.clientName}</h2>
-      {result === 'saved' ? (
-        <p role="status">Reminder saved. If it's still unpaid, this comes back to Today on {formatDate(invoice.nextCheckOn)}.</p>
-      ) : result === 'paidElsewhere' ? (
+      {!writing ? (
         <>
-          <p className="error" role="alert">This invoice was marked as paid somewhere else, so nothing was saved.</p>
-          <div><button type="button" className="button primary" onClick={onReload}>Show the latest</button></div>
+          <p>You've sent a reminder. Check again on {formatDate(invoice.nextCheckOn)}.</p>
+          <div>
+            <button type="button" className="button secondary" onClick={() => setWriting(true)}>
+              Write another message
+            </button>
+          </div>
         </>
       ) : error ? (
         <>
@@ -57,7 +50,7 @@ export default function MessageBox({ user, invoice, onSent, onReload }: MessageB
       ) : !data ? (
         <p className="soft">Preparing a message…</p>
       ) : (
-        <MessageForm invoice={invoice} drafts={data.drafts} client={data.client} onSent={save} />
+        <MessageForm invoice={invoice} drafts={data.drafts} client={data.client} onOpened={onOpened} />
       )}
     </>
   )
@@ -74,16 +67,15 @@ type MessageFormProps = {
   invoice: Invoice
   drafts: Drafts
   client: Client
-  onSent: (requestKey: string, message: SentMessage) => Promise<void>
+  onOpened: (message: OpenedMessage) => void
 }
 
-function MessageForm({ invoice, drafts, client, onSent }: MessageFormProps) {
+function MessageForm({ invoice, drafts, client, onOpened }: MessageFormProps) {
   const [tone, setTone] = useState(drafts.tone)
   // Each tone keeps its own changes, so looking at another one loses nothing
   const [edited, setEdited] = useState<Partial<Record<Tone, string>>>({})
   // Every try to save the same message sends the same key, so the backend saves it once
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID())
-  const [asking, setAsking] = useState<'opened' | 'copied'>()
   const [copyFailed, setCopyFailed] = useState(false)
 
   const text = edited[tone] ?? drafts.messages[tone]
@@ -91,11 +83,15 @@ function MessageForm({ invoice, drafts, client, onSent }: MessageFormProps) {
   const hasTones = drafts.messages.gentle !== drafts.messages.firm
   const link = client.contact && contactLink({ contact: client.contact, subject: `Invoice for ${invoice.work}`, text })
 
+  function opened(copied: boolean) {
+    onOpened({ requestKey, invoiceId: invoice.invoiceId, clientName: client.name, tone, body: text, copied })
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
       setCopyFailed(false)
-      setAsking('copied')
+      opened(true)
     } catch {
       setCopyFailed(true)
     }
@@ -128,7 +124,7 @@ function MessageForm({ invoice, drafts, client, onSent }: MessageFormProps) {
               href={link.url}
               target="_blank"
               rel="noreferrer"
-              onClick={() => setAsking('opened')}
+              onClick={() => opened(false)}
             >
               Open {link.app}
             </a>
@@ -148,13 +144,6 @@ function MessageForm({ invoice, drafts, client, onSent }: MessageFormProps) {
             : 'Add a phone number or email to open WhatsApp or your email app from here. '}
           <Link to={`/clients/${client.clientId}`}>{client.contact ? 'Change contact' : 'Add contact'}</Link>
         </p>
-      )}
-      {asking && (
-        <SentQuestion
-          copied={asking === 'copied'}
-          onSent={() => onSent(requestKey, { tone, body: text })}
-          onClose={() => setAsking(undefined)}
-        />
       )}
     </>
   )
