@@ -58,11 +58,55 @@ test('without a contact, copies the message', async ({ page, context }) => {
   await expect(page.getByRole('link', { name: /^Open/ })).toBeHidden()
 
   await page.getByRole('button', { name: 'Copy message' }).click()
-  await expect(page.getByText('Copied.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toContainText('The message is copied')
   expect(await page.evaluate('navigator.clipboard.readText()')).toBe(drafts.messages.gentle)
 
+  await page.getByRole('button', { name: 'Not yet' }).click()
   await page.getByRole('link', { name: 'Add contact' }).click()
   await expect(page).toHaveURL('/clients/c1')
+})
+
+test('saves a sent message once, even after a lost reply', async ({ page }) => {
+  const backend = await openInvoice(page, '98765 43210', { ...invoice })
+  await message(page).fill('Any news?')
+  await page.getByRole('link', { name: 'Open WhatsApp' }).click()
+  backend.loseNextReply()
+  await page.getByRole('button', { name: 'Yes, I sent it' }).click()
+  await expect(page.getByRole('alert')).toContainText("We couldn't save this")
+
+  // Closing the question and opening it again is still the same message
+  await page.getByRole('button', { name: 'Not yet' }).click()
+  await page.getByRole('link', { name: 'Open WhatsApp' }).click()
+  await page.getByRole('button', { name: 'Yes, I sent it' }).click()
+
+  await expect(page.getByText('comes back to Today on 1 Jan 2099')).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.getByRole('listitem')).toContainText(['Invoice added', 'Reminder sent'])
+  expect(backend.savedMessages()).toEqual([{ tone: 'gentle', body: 'Any news?' }])
+})
+
+test('answering "Not yet" saves nothing and keeps the message', async ({ page }) => {
+  const backend = await openInvoice(page, '98765 43210', { ...invoice })
+  await message(page).fill('Any news?')
+  await page.getByRole('link', { name: 'Open WhatsApp' }).click()
+  await page.getByRole('button', { name: 'Not yet' }).click()
+
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(message(page)).toHaveValue('Any news?')
+  expect(backend.savedMessages()).toEqual([])
+})
+
+test('saves nothing when the invoice was paid somewhere else', async ({ page }) => {
+  const shared = { ...invoice }
+  const backend = await openInvoice(page, '98765 43210', shared)
+  await page.getByRole('link', { name: 'Open WhatsApp' }).click()
+  Object.assign(shared, { status: 'PAID', paidOn: '2026-12-26' })
+  await page.getByRole('button', { name: 'Yes, I sent it' }).click()
+
+  await expect(page.getByRole('alert')).toContainText('marked as paid somewhere else')
+  await page.getByRole('button', { name: 'Show the latest' }).click()
+  await expect(page.getByText('Paid on 26 Dec 2026')).toBeVisible()
+  expect(backend.savedMessages()).toEqual([])
 })
 
 test('explains a phone number that WhatsApp cannot open', async ({ page }) => {
@@ -112,11 +156,14 @@ test('only opens WhatsApp when the country is clear', () => {
 
 async function openInvoice(page: Page, contact: string | null, saved = invoice, prepare?: () => Promise<unknown>) {
   const client: Client = { clientId: 'c1', name: 'Bluepeak Interiors', contactPerson: 'Rohan', contact, tone: null }
-  await pretendInvoices(page, [saved], [client])
+  // The tests never open the real WhatsApp
+  await page.context().route('https://wa.me/**', (route) => route.fulfill({ body: 'WhatsApp' }))
+  const backend = await pretendInvoices(page, [saved], [client])
   await prepare?.()
   await openWorkspace(page, 'Records')
   await page.getByRole('link', { name: 'Bluepeak Interiors' }).click()
   await expect(page.getByRole('heading', { name: 'Message Bluepeak Interiors' })).toBeVisible()
+  return backend
 }
 
 function message(page: Page) {

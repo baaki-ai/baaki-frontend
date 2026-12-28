@@ -51,6 +51,12 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
   const history = new Map<string, InvoiceEvent[]>()
   let loseReply = false
 
+  function historyOf({ invoiceId }: Invoice) {
+    const events = history.get(invoiceId) ?? [{ type: 'CREATED', createdAt: '2026-12-01T10:00:00Z' }]
+    history.set(invoiceId, events)
+    return events
+  }
+
   await page.route('**/api/v1/clients', (route) => {
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
     if (route.request().method() === 'GET') {
@@ -101,6 +107,25 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     return route.fulfill({ status: 201, headers, json: {} })
   })
 
+  await page.route('**/api/v1/invoices/*/messages', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    const invoice = invoices.find(({ invoiceId }) => route.request().url().includes(`/${invoiceId}/`))!
+    if (invoice.status === 'PAID') return route.fulfill({ status: 409, headers, json: {} })
+
+    const events = historyOf(invoice)
+    const key = route.request().headers()['idempotency-key']
+    if (!savedKeys.has(key)) {
+      savedKeys.set(key, route.request().postData()!)
+      Object.assign(invoice, { nextCheckOn: '2099-01-01', version: invoice.version + 1 })
+      events.push({ type: 'REMINDER_SENT', createdAt: new Date().toISOString() })
+    }
+    if (loseReply) {
+      loseReply = false
+      return route.abort()
+    }
+    return route.fulfill({ status: 201, headers, json: { invoice, history: events } })
+  })
+
   await page.route('**/api/v1/invoices/*/drafts', (route) => {
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
     const invoice = invoices.find(({ invoiceId }) => route.request().url().includes(`/${invoiceId}/`))!
@@ -113,8 +138,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     const invoice = invoices.find(({ invoiceId }) => route.request().url().endsWith(`/${invoiceId}`))
     if (!invoice) return route.fulfill({ status: 404, headers, json: {} })
 
-    const events = history.get(invoice.invoiceId) ?? [{ type: 'CREATED', createdAt: '2026-12-01T10:00:00Z' }]
-    history.set(invoice.invoiceId, events)
+    const events = historyOf(invoice)
     if (route.request().method() === 'PATCH') {
       const { status, version } = route.request().postDataJSON()
       if (version !== invoice.version) return route.fulfill({ status: 409, headers, json: {} })
@@ -126,7 +150,9 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
   })
 
   return {
-    /** The next invoice is saved, but the connection drops before the reply arrives. */
+    /** The message in every request that was saved. */
+    savedMessages: () => [...savedKeys.values()].map((body) => JSON.parse(body)),
+    /** The next invoice or message is saved, but the connection drops before the reply arrives. */
     loseNextReply() {
       loseReply = true
     },
