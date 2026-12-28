@@ -1,9 +1,16 @@
 import { signOut, type User } from 'firebase/auth'
 import { Link } from 'react-router'
 import { auth } from './firebase'
+import { forgetOpened } from './openedMessage'
 import ThemeToggle from './ThemeToggle'
 
 export default function Header({ user }: { user: User | null | undefined }) {
+  function leave() {
+    // Someone else may use this browser next
+    forgetOpened()
+    signOut(auth)
+  }
+
   return (
     <header className="cloth header">
       <Link className="logo" to="/">
@@ -17,7 +24,7 @@ export default function Header({ user }: { user: User | null | undefined }) {
         </>
       )}
       {user && (
-        <button type="button" className="button" onClick={() => signOut(auth)}>Sign out</button>
+        <button type="button" className="button" onClick={leave}>Sign out</button>
       )}
     </header>
   )

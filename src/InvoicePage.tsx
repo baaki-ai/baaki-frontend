@@ -3,8 +3,9 @@ import { useCallback, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { changeStatus, Conflict, getInvoice, NotFound } from './api'
 import { describeDue, isLate } from './dueDate'
-import { formatPaise, formatTime } from './format'
+import { daysLate, formatPaise, formatTime } from './format'
 import MessageBox from './MessageBox'
+import type { OpenedMessage } from './openedMessage'
 import type { Invoice, InvoiceDetails, InvoiceEvent } from './types'
 import { useLoaded } from './useLoaded'
 
@@ -19,7 +20,9 @@ const eventNames: Record<InvoiceEvent['type'], string> = {
   CLIENT_REPLIED: 'Client replied',
 }
 
-export default function InvoicePage({ user }: { user: User }) {
+type InvoicePageProps = { user: User; onMessageOpened: (message: OpenedMessage) => void }
+
+export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps) {
   const { invoiceId } = useParams()
   const load = useCallback((user: User) => getInvoice(user, invoiceId!), [invoiceId])
   const { data: details, setData: setDetails, error, tryAgain } = useLoaded(load, user)
@@ -43,7 +46,13 @@ export default function InvoicePage({ user }: { user: User }) {
         <>
           <Summary invoice={details.invoice} />
           {details.invoice.status === 'UNPAID' && (
-            <MessageBox user={user} invoice={details.invoice} onSent={setDetails} onReload={tryAgain} />
+            <MessageBox
+              user={user}
+              invoice={details.invoice}
+              waiting={isWaiting(details)}
+              onOpened={onMessageOpened}
+              onReload={tryAgain}
+            />
           )}
           <StatusButtons user={user} invoice={details.invoice} onChanged={setDetails} onReload={tryAgain} />
           <h2>What's happened so far</h2>
@@ -59,6 +68,11 @@ export default function InvoicePage({ user }: { user: User }) {
       )}
     </main>
   )
+}
+
+/** A reminder was sent, and it's too early to send another. */
+function isWaiting({ invoice, history }: InvoiceDetails) {
+  return history.at(-1)?.type === 'REMINDER_SENT' && daysLate(invoice.nextCheckOn) < 0
 }
 
 function Summary({ invoice }: { invoice: Invoice }) {

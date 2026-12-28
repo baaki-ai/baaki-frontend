@@ -79,7 +79,8 @@ test('saves a sent message once, even after a lost reply', async ({ page }) => {
   await page.getByRole('link', { name: 'Open WhatsApp' }).click()
   await page.getByRole('button', { name: 'Yes, I sent it' }).click()
 
-  await expect(page.getByText('comes back to Today on 1 Jan 2099')).toBeVisible()
+  await expect(page.getByText("If Bluepeak Interiors hasn't paid by 1 Jan 2099")).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Write another message' })).toBeVisible()
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByRole('listitem')).toContainText(['Invoice added', 'Reminder sent'])
   expect(backend.savedMessages()).toEqual([{ tone: 'gentle', body: 'Any news?' }])
@@ -103,10 +104,49 @@ test('saves nothing when the invoice was paid somewhere else', async ({ page }) 
   Object.assign(shared, { status: 'PAID', paidOn: '2026-12-26' })
   await page.getByRole('button', { name: 'Yes, I sent it' }).click()
 
-  await expect(page.getByRole('alert')).toContainText('marked as paid somewhere else')
-  await page.getByRole('button', { name: 'Show the latest' }).click()
+  await expect(page.getByText('already marked as paid, so the reminder was not saved')).toBeVisible()
   await expect(page.getByText('Paid on 26 Dec 2026')).toBeVisible()
   expect(backend.savedMessages()).toEqual([])
+})
+
+test('asks again when the user comes back later', async ({ page }) => {
+  const backend = await openInvoice(page, '98765 43210', { ...invoice })
+  await message(page).fill('Any news?')
+  await page.getByRole('link', { name: 'Open WhatsApp' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+
+  // A phone may close Baaki while WhatsApp is open
+  await page.goto('/clients')
+  await expect(page.getByRole('dialog', { name: 'Did you send this to Bluepeak Interiors?' })).toContainText('Any news?')
+  await page.getByRole('button', { name: 'Yes, I sent it' }).click()
+  await expect(page.getByText('Reminder saved')).toBeVisible()
+  expect(backend.savedMessages()).toEqual([{ tone: 'gentle', body: 'Any news?' }])
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Your clients' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
+
+test('an answer in one tab closes the question in the other', async ({ page }) => {
+  await openInvoice(page, '98765 43210', { ...invoice })
+  await page.getByRole('link', { name: 'Open WhatsApp' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+
+  await page.evaluate("localStorage.removeItem('openedMessage'); document.dispatchEvent(new Event('visibilitychange'))")
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
+
+test('signing out forgets the message', async ({ page }) => {
+  await openInvoice(page, '98765 43210', { ...invoice })
+  await page.getByRole('link', { name: 'Open WhatsApp' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  // The question covers the button, so press it directly
+  await page.getByRole('button', { name: 'Sign out', includeHidden: true }).dispatchEvent('click')
+
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  expect(await page.evaluate("localStorage.getItem('openedMessage')")).toBeNull()
 })
 
 test('explains a phone number that WhatsApp cannot open', async ({ page }) => {
