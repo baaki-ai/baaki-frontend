@@ -29,6 +29,9 @@ export function daysLate(date: string) {
   return Math.round((today - Date.parse(date)) / dayLength)
 }
 
+/** What to show when parseRupees can't read an amount. */
+export const amountHelp = 'must be an amount like 45,000 or 99.50'
+
 /** Reads "45,000" or "99.50" as paise. Joins the digits instead of multiplying, because 19.99 * 100 isn't 1999. */
 export function parseRupees(text: string) {
   const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(text.replace(/[₹,\s]/g, ''))

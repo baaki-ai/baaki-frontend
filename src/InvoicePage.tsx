@@ -2,8 +2,10 @@ import type { User } from 'firebase/auth'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { changeStatus, Conflict, getInvoice, NotFound } from './api'
+import DeleteInvoice from './DeleteInvoice'
 import { describeDue, isLate } from './dueDate'
 import { daysLate, formatDate, formatPaise, formatTime } from './format'
+import EditInvoice from './EditInvoice'
 import MessageBox from './MessageBox'
 import type { OpenedMessage } from './openedMessage'
 import ReplyBox from './ReplyBox'
@@ -12,6 +14,7 @@ import { useLoaded } from './useLoaded'
 
 const eventNames: Record<InvoiceEvent['type'], string> = {
   CREATED: 'Invoice added',
+  CORRECTED: 'Invoice corrected',
   PAID: 'Marked as paid',
   REOPENED: 'Payment undone',
   REMINDER_SENT: 'Reminder sent',
@@ -51,7 +54,7 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
         <p role="status">Loading the invoice…</p>
       ) : (
         <>
-          <Summary invoice={details.invoice} />
+          <Summary user={user} invoice={details.invoice} onChanged={setDetails} onReload={tryAgain} />
           {details.invoice.status === 'UNPAID' && (
             <>
               <MessageBox
@@ -80,6 +83,7 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
               </li>
             ))}
           </ol>
+          <DeleteInvoice user={user} invoice={details.invoice} />
         </>
       )}
     </main>
@@ -88,7 +92,8 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
 
 /** What to do when it isn't time for another reminder. */
 function adviceFor({ invoice, history }: InvoiceDetails) {
-  const lastEvent = history.at(-1)?.type
+  // A correction doesn't change what the user is waiting for
+  const lastEvent = history.findLast(({ type }) => type !== 'CORRECTED')?.type
   if (lastEvent === 'CLIENT_SAYS_PAID') return "They say it's paid. If the money is in your bank, mark it as paid."
 
   const reason = lastEvent && waitingReasons[lastEvent]
@@ -96,25 +101,52 @@ function adviceFor({ invoice, history }: InvoiceDetails) {
   return reason && waiting ? `${reason} Check again on ${formatDate(invoice.nextCheckOn)}.` : undefined
 }
 
-function Summary({ invoice }: { invoice: Invoice }) {
-  return (
-    <>
-      <h1>{invoice.work}</h1>
-      <p><Link to={`/clients/${invoice.clientId}`}>{invoice.clientName}</Link></p>
-      <p className="total">{formatPaise(invoice.amountPaise)}</p>
-      <p role="status" className={isLate(invoice) ? 'late' : undefined}>{describeDue(invoice)}</p>
-    </>
-  )
-}
-
-type StatusButtonsProps = {
+type InvoiceProps = {
   user: User
   invoice: Invoice
   onChanged: (details: InvoiceDetails) => void
   onReload: () => void
 }
 
-function StatusButtons({ user, invoice, onChanged, onReload }: StatusButtonsProps) {
+function Summary({ user, invoice, onChanged, onReload }: InvoiceProps) {
+  const [editing, setEditing] = useState(false)
+
+  function finish(details: InvoiceDetails) {
+    onChanged(details)
+    setEditing(false)
+  }
+
+  function loadLatest() {
+    onReload()
+    setEditing(false)
+  }
+
+  if (editing) {
+    return (
+      <EditInvoice
+        user={user}
+        invoice={invoice}
+        onSaved={finish}
+        onCancel={() => setEditing(false)}
+        onReload={loadLatest}
+      />
+    )
+  }
+
+  return (
+    <>
+      <h1>{invoice.work}</h1>
+      <p><Link to={`/clients/${invoice.clientId}`}>{invoice.clientName}</Link></p>
+      <p className="total">{formatPaise(invoice.amountPaise)}</p>
+      <p role="status" className={isLate(invoice) ? 'late' : undefined}>{describeDue(invoice)}</p>
+      {invoice.status === 'UNPAID' && (
+        <div><button type="button" className="button secondary" onClick={() => setEditing(true)}>Edit</button></div>
+      )}
+    </>
+  )
+}
+
+function StatusButtons({ user, invoice, onChanged, onReload }: InvoiceProps) {
   const question = useRef<HTMLDialogElement>(null)
   const [problem, setProblem] = useState<'failed' | 'changedElsewhere'>()
   const [saving, setSaving] = useState(false)

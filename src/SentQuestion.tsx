@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth'
 import { useEffect, useRef, useState } from 'react'
-import { Conflict, recordSent } from './api'
+import { Conflict, NotFound, recordSent } from './api'
 import { formatDate } from './format'
 import type { OpenedMessage } from './openedMessage'
 
@@ -29,6 +29,7 @@ export default function SentQuestion({ user, message, onAnswered, onNotYet }: Se
       onAnswered(`Reminder saved. If ${clientName} hasn't paid by ${formatDate(invoice.nextCheckOn)}, it comes back to Today.`)
     } catch (e) {
       if (e instanceof Conflict) return onAnswered('This invoice is already marked as paid, so the reminder was not saved.')
+      if (e instanceof NotFound) return onAnswered('This invoice was deleted, so the reminder was not saved.')
       setFailed(true)
       setSaving(false)
     }

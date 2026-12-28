@@ -2,7 +2,8 @@ import type { User } from 'firebase/auth'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { addClient, addInvoice, Conflict, getClients, InvalidFields } from './api'
-import { parseRupees } from './format'
+import { amountHelp, parseRupees } from './format'
+import InvoiceFields from './InvoiceFields'
 import TextField from './TextField'
 import type { Client } from './types'
 import { useLoaded } from './useLoaded'
@@ -37,7 +38,7 @@ export default function AddInvoicePage({ user }: { user: User }) {
     setProblem(undefined)
     const amountPaise = parseRupees(form.amount)
     if (amountPaise === undefined) {
-      setWrong({ amountPaise: 'must be an amount like 45,000 or 99.50' })
+      setWrong({ amountPaise: amountHelp })
       return
     }
     setSaving(true)
@@ -72,32 +73,7 @@ export default function AddInvoicePage({ user }: { user: User }) {
         <datalist id="clients">
           {clients?.map((client) => <option key={client.clientId} value={client.name} />)}
         </datalist>
-        <TextField
-          id="work"
-          label="What was the work?"
-          value={form.work}
-          error={wrong.work}
-          maxLength={200}
-          onChange={(work) => change({ work })}
-        />
-        <TextField
-          id="amount"
-          label="Amount in rupees"
-          value={form.amount}
-          error={wrong.amountPaise}
-          inputMode="decimal"
-          onChange={(amount) => change({ amount })}
-        />
-        <TextField
-          id="dueDate"
-          label="Payment due on"
-          value={form.dueDate}
-          error={wrong.dueDate}
-          type="date"
-          min="2000-01-01"
-          max="2099-12-31"
-          onChange={(dueDate) => change({ dueDate })}
-        />
+        <InvoiceFields form={form} wrong={wrong} onChange={change} />
         {problem === 'failed' && (
           <p className="error" role="alert">
             We couldn't save this. Check your connection and try again. It won't be added twice.
