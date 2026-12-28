@@ -88,6 +88,12 @@ h3 {
   color: var(--ink);
 }
 
+.button.danger {
+  border-color: var(--margin-line);
+  background: none;
+  color: var(--margin-line);
+}
+
 .button.outline {
   border-color: #ffffffa0;
   background: none;

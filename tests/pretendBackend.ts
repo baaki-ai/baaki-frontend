@@ -161,6 +161,19 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
       Object.assign(invoice, { status, paidOn: paid ? '2026-12-26' : null, version: version + 1 })
       events.push({ type: paid ? 'PAID' : 'REOPENED', createdAt: new Date().toISOString() })
     }
+    if (route.request().method() === 'PUT') {
+      const { version, ...correction } = route.request().postDataJSON()
+      if (version !== invoice.version) return route.fulfill({ status: 409, headers, json: {} })
+      if (!correction.work.trim()) {
+        return route.fulfill({ status: 400, headers, json: { errors: { work: 'must not be blank' } } })
+      }
+      Object.assign(invoice, { ...correction, version: version + 1 })
+      events.push({ type: 'CORRECTED', createdAt: new Date().toISOString() })
+    }
+    if (route.request().method() === 'DELETE') {
+      invoices.splice(invoices.indexOf(invoice), 1)
+      return route.fulfill({ status: 204, headers })
+    }
     return route.fulfill({ headers, json: { invoice, history: events } })
   })
 

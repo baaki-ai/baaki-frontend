@@ -23,6 +23,9 @@ export type ClientSummary = Client & { unpaidPaise: number }
 
 export type NewInvoice = { clientId: string; work: string; amountPaise: number; dueDate: string }
 
+/** The client can't be changed. */
+export type Correction = Omit<NewInvoice, 'clientId'>
+
 export type Invoice = {
   invoiceId: string
   clientId: string
@@ -39,6 +42,7 @@ export type Invoice = {
 export type InvoiceEvent = {
   type:
     | 'CREATED'
+    | 'CORRECTED'
     | 'PAID'
     | 'REOPENED'
     | 'REMINDER_SENT'
@@ -65,7 +69,7 @@ export type Reply = {
 }
 
 export type DueInvoice = Pick<Invoice, 'invoiceId' | 'clientName' | 'work' | 'amountPaise' | 'dueDate'> & {
-  lastEvent: Exclude<InvoiceEvent['type'], 'PAID'>
+  lastEvent: Exclude<InvoiceEvent['type'], 'PAID' | 'CORRECTED'>
 }
 
 /** The total also covers late invoices that are waiting for a client and aren't in the list. */

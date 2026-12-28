@@ -3,6 +3,7 @@ import type {
   Account,
   Client,
   ClientSummary,
+  Correction,
   Drafts,
   Invoice,
   InvoiceDetails,
@@ -110,6 +111,15 @@ export async function changeStatus(user: User, invoice: Invoice, status: Invoice
   return callApi(user, 'PATCH', `/api/v1/invoices/${invoice.invoiceId}`, { status, version: invoice.version })
 }
 
+/** Sends the version the user is looking at too, for the same reason. */
+export async function correctInvoice(user: User, invoice: Invoice, correction: Correction): Promise<InvoiceDetails> {
+  return callApi(user, 'PUT', `/api/v1/invoices/${invoice.invoiceId}`, { ...correction, version: invoice.version })
+}
+
+export async function deleteInvoice(user: User, invoiceId: string): Promise<void> {
+  await callApi(user, 'DELETE', `/api/v1/invoices/${invoiceId}`)
+}
+
 let unfinishedSaves: Promise<unknown> = Promise.resolve()
 
 /** Loading waits for saves already on their way, so opening a page right after saving never shows old details. */
@@ -143,5 +153,6 @@ async function send(user: User, method: string, path: string, body?: object, hea
   if (!response.ok) {
     throw new Error(`${method} ${path} failed with status ${response.status}`)
   }
-  return response.json()
+  // 204 means there's nothing to read
+  return response.status === 204 ? undefined : response.json()
 }

@@ -109,6 +109,18 @@ test('saves nothing when the invoice was paid somewhere else', async ({ page }) 
   expect(backend.saved()).toEqual([])
 })
 
+test('says so when the invoice was deleted before the answer', async ({ page }) => {
+  await openInvoice(page, '98765 43210')
+  await page.getByRole('link', { name: 'Open WhatsApp' }).click()
+  await page.route('**/api/v1/invoices/**', (route) =>
+    route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, json: {} }),
+  )
+  await page.getByRole('button', { name: 'Yes, I sent it' }).click()
+
+  await expect(page.getByText('This invoice was deleted, so the reminder was not saved')).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
+
 test('asks again when the user comes back later', async ({ page }) => {
   const backend = await openInvoice(page, '98765 43210', { ...invoice })
   await message(page).fill('Any news?')
