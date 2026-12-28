@@ -2,7 +2,7 @@ import type { User } from 'firebase/auth'
 import { useState, type FormEvent } from 'react'
 import { InvalidFields, saveSetup } from './api'
 import TextField from './TextField'
-import { toneNames, tones } from './tones'
+import ToneField from './ToneField'
 import type { Account, Setup, Tone } from './types'
 
 const sampleMessages: Record<Tone, string> = {
@@ -68,20 +68,7 @@ export default function SetupForm({ user, account, buttonText, onSaved }: SetupF
         error={wrong.signOff}
         onChange={(signOff) => change({ signOff })}
       />
-      <fieldset>
-        <legend>Your usual tone</legend>
-        {tones.map((tone) => (
-          <label key={tone} className="choice">
-            <input
-              type="radio"
-              name="tone"
-              checked={setup.tone === tone}
-              onChange={() => change({ tone })}
-            />
-            {toneNames[tone]}
-          </label>
-        ))}
-      </fieldset>
+      <ToneField label="Your usual tone" value={setup.tone} onChange={(tone) => change({ tone })} />
       <div>
         <p className="soft">A message would look like this:</p>
         <p className="message">{sampleMessages[setup.tone] + '\n\n' + setup.signOff}</p>

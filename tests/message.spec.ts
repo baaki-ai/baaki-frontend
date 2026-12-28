@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test'
+import { contactLink } from '../src/contactLink.ts'
+import type { Client, Invoice } from '../src/types.ts'
+import { daysFromToday } from './dates.ts'
+import { drafts, pretendInvoices } from './pretendBackend.ts'
+import { openWorkspace } from './signIn.ts'
+
+const invoice: Invoice = {
+  invoiceId: 'i1',
+  clientId: 'c1',
+  clientName: 'Bluepeak Interiors',
+  work: 'Logo & cards',
+  amountPaise: 4500000,
+  dueDate: daysFromToday(-12),
+  status: 'UNPAID',
+  paidOn: null,
+  nextCheckOn: daysFromToday(-11),
+  version: 1,
+}
+
+test('edits a message and opens it in WhatsApp', async ({ page }) => {
+  await openInvoice(page, '98765 43210')
+  await expect(page.getByRole('radio', { name: 'Gentle' })).toBeChecked()
+  await expect(message(page)).toHaveValue(drafts.messages.gentle)
+
+  await message(page).fill('Hi Rohan,\nis 50% & the rest OK?')
+
+  await expect(page.getByRole('link', { name: 'Open WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/919876543210?text=Hi%20Rohan%2C%0Ais%2050%25%20%26%20the%20rest%20OK%3F',
+  )
+})
+
+test('keeps the changes made to each tone', async ({ page }) => {
+  await openInvoice(page, '98765 43210')
+  await message(page).fill('My own words')
+  await page.getByText('Firm', { exact: true }).click()
+  await expect(message(page)).toHaveValue(drafts.messages.firm)
+
+  await page.getByText('Gentle', { exact: true }).click()
+
+  await expect(message(page)).toHaveValue('My own words')
+})
+
+test('opens an email with a subject', async ({ page }) => {
+  await openInvoice(page, 'rohan@bluepeak.in')
+  await message(page).fill('Hi Rohan,\nany news?')
+
+  await expect(page.getByRole('link', { name: 'Open email' })).toHaveAttribute(
+    'href',
+    'mailto:rohan@bluepeak.in?subject=Invoice%20for%20Logo%20%26%20cards&body=Hi%20Rohan%2C%0D%0Aany%20news%3F',
+  )
+})
+
+test('without a contact, copies the message', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openInvoice(page, null)
+  await expect(page.getByRole('link', { name: /^Open/ })).toBeHidden()
+
+  await page.getByRole('button', { name: 'Copy message' }).click()
+  await expect(page.getByText('Copied.')).toBeVisible()
+  expect(await page.evaluate('navigator.clipboard.readText()')).toBe(drafts.messages.gentle)
+
+  await page.getByRole('link', { name: 'Add contact' }).click()
+  await expect(page).toHaveURL('/clients/c1')
+})
+
+test('explains a phone number that WhatsApp cannot open', async ({ page }) => {
+  await openInvoice(page, '98765 4321')
+
+  await expect(page.getByText('98765 4321 needs to be a 10-digit number')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open WhatsApp' })).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Change contact' })).toBeVisible()
+})
+
+test('cannot send an empty message', async ({ page }) => {
+  await openInvoice(page, '98765 43210')
+  await message(page).fill('  ')
+
+  await expect(page.getByRole('link', { name: 'Open WhatsApp' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Copy message' })).toBeHidden()
+})
+
+test('shows that the invoice was paid somewhere else', async ({ page }) => {
+  const shared = { ...invoice }
+  let paid = false
+  await openInvoice(page, '98765 43210', shared, () =>
+    page.route('**/drafts', (route) => {
+      if (!paid) Object.assign(shared, { status: 'PAID', paidOn: '2026-12-26' })
+      paid = true
+      return route.fallback()
+    }),
+  )
+  await page.getByRole('button', { name: 'Try again' }).click()
+
+  await expect(page.getByText('Paid on 26 Dec 2026')).toBeVisible()
+  await expect(message(page)).toBeHidden()
+})
+
+test('only opens WhatsApp when the country is clear', () => {
+  const number = (contact: string) => /wa\.me\/(\d+)/.exec(contactLink({ contact, subject: '', text: '' })?.url ?? '')?.[1]
+
+  expect(number('98765 43210')).toBe('919876543210')
+  expect(number('098765-43210')).toBe('919876543210')
+  expect(number('+91 98765 43210')).toBe('919876543210')
+  expect(number('91 98765 43210')).toBe('919876543210')
+  expect(number('+44 7700 900123')).toBe('447700900123')
+  expect(number('0044 7700 900123')).toBe('447700900123')
+  expect(number('98765 432101')).toBeUndefined()
+  expect(number('6512 3456')).toBeUndefined()
+})
+
+async function openInvoice(page: Page, contact: string | null, saved = invoice, prepare?: () => Promise<unknown>) {
+  const client: Client = { clientId: 'c1', name: 'Bluepeak Interiors', contactPerson: 'Rohan', contact, tone: null }
+  await pretendInvoices(page, [saved], [client])
+  await prepare?.()
+  await openWorkspace(page, 'Records')
+  await page.getByRole('link', { name: 'Bluepeak Interiors' }).click()
+  await expect(page.getByRole('heading', { name: 'Message Bluepeak Interiors' })).toBeVisible()
+}
+
+function message(page: Page) {
+  return page.getByLabel('Your message')
+}

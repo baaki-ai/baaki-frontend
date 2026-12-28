@@ -1,7 +1,15 @@
 import type { Page, Route } from '@playwright/test'
-import type { Client, Invoice, InvoiceEvent, NewInvoice, Today } from '../src/types.ts'
+import type { Client, Drafts, Invoice, InvoiceEvent, NewInvoice, Today } from '../src/types.ts'
 
 const nothingToday: Today = { latePaise: 0, invoices: [] }
+export const drafts: Drafts = {
+  tone: 'gentle',
+  messages: {
+    gentle: "Hi Rohan, hope you're well!\n\nThanks, Asha",
+    neutral: 'Hi Rohan, my invoice is late.\n\nThanks, Asha',
+    firm: 'Hi Rohan, please pay within 7 days.\n\nThanks, Asha',
+  },
+}
 const headers = { 'Access-Control-Allow-Origin': '*' }
 
 /** Answers the website's API calls inside the browser, so these tests don't need Java or Postgres. */
@@ -91,6 +99,13 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
       return route.abort()
     }
     return route.fulfill({ status: 201, headers, json: {} })
+  })
+
+  await page.route('**/api/v1/invoices/*/drafts', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    const invoice = invoices.find(({ invoiceId }) => route.request().url().includes(`/${invoiceId}/`))!
+    if (invoice.status === 'PAID') return route.fulfill({ status: 409, headers, json: {} })
+    return route.fulfill({ headers, json: drafts })
   })
 
   await page.route('**/api/v1/invoices/*', (route) => {

@@ -281,6 +281,7 @@ details p {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -414,6 +415,7 @@ dialog::backdrop {
 }
 
 .narrow a,
+.soft a,
 .error {
   color: var(--margin-line);
 }
@@ -433,7 +435,8 @@ legend {
   font-weight: 700;
 }
 
-.field input {
+.field input,
+.field textarea {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--ink-soft);
@@ -441,6 +444,13 @@ legend {
   background: var(--background);
   color: var(--ink);
   font: inherit;
+}
+
+/* Grows with the message where the browser supports it */
+.field textarea {
+  field-sizing: content;
+  min-height: 180px;
+  resize: vertical;
 }
 
 fieldset {
