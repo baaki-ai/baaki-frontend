@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { changeStatus, Conflict, getInvoice, NotFound } from './api'
 import { describeDue, isLate } from './dueDate'
 import { formatPaise, formatTime } from './format'
+import MessageBox from './MessageBox'
 import type { Invoice, InvoiceDetails, InvoiceEvent } from './types'
 import { useLoaded } from './useLoaded'
 
@@ -41,6 +42,9 @@ export default function InvoicePage({ user }: { user: User }) {
       ) : (
         <>
           <Summary invoice={details.invoice} />
+          {details.invoice.status === 'UNPAID' && (
+            <MessageBox user={user} invoice={details.invoice} onReload={tryAgain} />
+          )}
           <StatusButtons user={user} invoice={details.invoice} onChanged={setDetails} onReload={tryAgain} />
           <h2>What's happened so far</h2>
           <ol className="history">
@@ -117,7 +121,7 @@ function StatusButtons({ user, invoice, onChanged, onReload }: StatusButtonsProp
         ) : (
           <button
             type="button"
-            className="button primary"
+            className="button secondary"
             disabled={saving}
             onClick={() => question.current?.showModal()}
           >

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Invoice } from '../src/types.ts'
+import type { Client, Invoice } from '../src/types.ts'
 import { pretendInvoices } from './pretendBackend.ts'
 import { openWorkspace } from './signIn.ts'
 
@@ -18,10 +18,11 @@ test.beforeEach(async ({ page }) => {
     nextCheckOn: '2099-03-02',
     version: 1,
   }
-  await pretendInvoices(page, [invoice])
+  const client: Client = { clientId: 'c1', name: 'Bluepeak Interiors', contactPerson: null, contact: null, tone: null }
+  await pretendInvoices(page, [invoice], [client])
   await openWorkspace(page, 'Records')
   await page.getByRole('link', { name: 'Website design' }).click()
-  await expect(page.getByRole('heading', { name: 'Website design' })).toBeVisible()
+  await expect(page.getByLabel('Your message')).toBeVisible()
 })
 
 test('marks an invoice as paid, and undoes it', async ({ page }) => {

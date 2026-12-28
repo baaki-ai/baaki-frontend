@@ -3,6 +3,7 @@ import type {
   Account,
   Client,
   ClientSummary,
+  Drafts,
   Invoice,
   InvoiceDetails,
   NewInvoice,
@@ -75,6 +76,11 @@ export async function addInvoice(user: User, requestKey: string, invoice: NewInv
 
 export async function getInvoice(user: User, invoiceId: string): Promise<InvoiceDetails> {
   return callApi(user, 'GET', `/api/v1/invoices/${encodeURIComponent(invoiceId)}`)
+}
+
+/** Fails with a Conflict once the invoice is paid. */
+export async function getDrafts(user: User, invoiceId: string): Promise<Drafts> {
+  return callApi(user, 'GET', `/api/v1/invoices/${invoiceId}/drafts`)
 }
 
 /** Sends the version the user is looking at, so a change made elsewhere isn't overwritten. */
