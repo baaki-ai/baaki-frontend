@@ -68,7 +68,7 @@ test('without a contact, copies the message', async ({ page, context }) => {
 test('explains a phone number that WhatsApp cannot open', async ({ page }) => {
   await openInvoice(page, '98765 4321')
 
-  await expect(page.getByText('98765 4321 needs to be a 10-digit number')).toBeVisible()
+  await expect(page.getByText("98765 4321 isn't a complete phone number")).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open WhatsApp' })).toBeHidden()
   await expect(page.getByRole('link', { name: 'Change contact' })).toBeVisible()
 })
@@ -104,8 +104,8 @@ test('only opens WhatsApp when the country is clear', () => {
   expect(number('098765-43210')).toBe('919876543210')
   expect(number('+91 98765 43210')).toBe('919876543210')
   expect(number('91 98765 43210')).toBe('919876543210')
-  expect(number('+44 7700 900123')).toBe('447700900123')
-  expect(number('0044 7700 900123')).toBe('447700900123')
+  expect(number('+44 7400 123456')).toBe('447400123456')
+  expect(number('0044 7400 123456')).toBe('447400123456')
   expect(number('98765 432101')).toBeUndefined()
   expect(number('6512 3456')).toBeUndefined()
 })

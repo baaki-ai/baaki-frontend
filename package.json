@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "firebase": "^13.5.1",
+    "libphonenumber-js": "^1.13.19",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^7.18.8"
