@@ -7,9 +7,10 @@ type InvoiceRowProps = {
   late?: boolean
   amountPaise: number
   nextStep?: string
+  note?: string
 }
 
-export default function InvoiceRow({ title, detail, due, late, amountPaise, nextStep }: InvoiceRowProps) {
+export default function InvoiceRow({ title, detail, due, late, amountPaise, nextStep, note }: InvoiceRowProps) {
   return (
     <div className="invoice-row">
       <div>
@@ -17,6 +18,7 @@ export default function InvoiceRow({ title, detail, due, late, amountPaise, next
         {detail && <span>{detail}</span>}
         <small className={late ? 'late' : undefined}>{due}</small>
         {nextStep && <span className="next-step">{nextStep}</span>}
+        {note && <small>{note}</small>}
       </div>
       <strong className="amount">{formatPaise(amountPaise)}</strong>
     </div>

@@ -3,8 +3,14 @@ import { describeDue, isLate } from './dueDate'
 import InvoiceRow from './InvoiceRow'
 import type { Invoice } from './types'
 
-/** Leave out the client's name where every invoice is for the same client. */
-export default function InvoiceLinks({ invoices, showClient }: { invoices: Invoice[]; showClient?: boolean }) {
+type InvoiceLinksProps = {
+  invoices: Invoice[]
+  /** Leave this out where every invoice is for the same client. */
+  showClient?: boolean
+  describeNext?: (invoice: Invoice) => string | undefined
+}
+
+export default function InvoiceLinks({ invoices, showClient, describeNext }: InvoiceLinksProps) {
   return (
     <ul className="invoices">
       {invoices.map((invoice) => (
@@ -16,6 +22,7 @@ export default function InvoiceLinks({ invoices, showClient }: { invoices: Invoi
               due={describeDue(invoice)}
               late={isLate(invoice)}
               amountPaise={invoice.amountPaise}
+              note={describeNext?.(invoice)}
             />
           </Link>
         </li>

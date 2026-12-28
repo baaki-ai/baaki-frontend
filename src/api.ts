@@ -1,5 +1,15 @@
 import type { User } from 'firebase/auth'
-import type { Account, Client, ClientSummary, Invoice, InvoiceDetails, NewInvoice, Setup, Tone } from './types'
+import type {
+  Account,
+  Client,
+  ClientSummary,
+  Invoice,
+  InvoiceDetails,
+  NewInvoice,
+  Setup,
+  Today,
+  Tone,
+} from './types'
 
 /** The backend refused some fields. Holds its message for each one. */
 export class InvalidFields extends Error {
@@ -23,6 +33,11 @@ export async function getAccount(user: User): Promise<Account> {
 
 export async function saveSetup(user: User, setup: Setup): Promise<Account> {
   return callApi(user, 'PUT', '/api/v1/me', setup)
+}
+
+/** The most overdue first. */
+export async function getToday(user: User): Promise<Today> {
+  return callApi(user, 'GET', '/api/v1/today')
 }
 
 /** Newest first. */
@@ -67,7 +82,20 @@ export async function changeStatus(user: User, invoice: Invoice, status: Invoice
   return callApi(user, 'PATCH', `/api/v1/invoices/${invoice.invoiceId}`, { status, version: invoice.version })
 }
 
+let unfinishedSaves: Promise<unknown> = Promise.resolve()
+
+/** Loading waits for saves already on their way, so opening a page right after saving never shows old details. */
 async function callApi(user: User, method: string, path: string, body?: object, headers?: Record<string, string>) {
+  if (method === 'GET') {
+    await unfinishedSaves
+    return send(user, method, path)
+  }
+  const save = send(user, method, path, body, headers)
+  unfinishedSaves = Promise.allSettled([unfinishedSaves, save])
+  return save
+}
+
+async function send(user: User, method: string, path: string, body?: object, headers?: Record<string, string>) {
   const response = await fetch(import.meta.env.VITE_API_URL + path, {
     method,
     headers: {

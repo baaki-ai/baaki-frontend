@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { formatDate } from '../src/format.ts'
 import type { Invoice } from '../src/types.ts'
+import { daysFromToday } from './dates.ts'
 import { pretendInvoices } from './pretendBackend.ts'
 import { openWorkspace } from './signIn.ts'
 
@@ -12,6 +14,7 @@ const invoice: Invoice = {
   dueDate: daysFromToday(-5),
   status: 'UNPAID',
   paidOn: null,
+  nextCheckOn: daysFromToday(-4),
   version: 1,
 }
 const upcoming: Invoice = { ...invoice, invoiceId: '2', clientName: 'Kettle & Co', amountPaise: 995050, dueDate: '2099-03-01' }
@@ -24,7 +27,7 @@ test('shows every invoice, and filters them', async ({ page }) => {
 
   const rows = page.getByRole('listitem')
   await expect(rows).toHaveText([
-    'Bluepeak InteriorsWebsite design5 days late₹45,000',
+    `Bluepeak InteriorsWebsite designDue on ${formatDate(invoice.dueDate)} · 5 days late₹45,000`,
     'Kettle & CoWebsite designDue on 1 Mar 2099₹9,950.50',
     'NorthlineWebsite designDue today₹45,000',
     'AcmeWebsite designPaid on 26 Dec 2026₹45,000',
@@ -64,10 +67,3 @@ test('can try again after a failure', async ({ page }) => {
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('listitem')).toHaveCount(1)
 })
-
-/** Today's date moved by some days, as 2027-01-10. */
-function daysFromToday(days: number) {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
-}

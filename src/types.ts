@@ -32,10 +32,29 @@ export type Invoice = {
   dueDate: string
   status: 'UNPAID' | 'PAID'
   paidOn: string | null
+  nextCheckOn: string
   version: number
 }
 
-export type InvoiceEvent = { type: 'CREATED' | 'PAID' | 'REOPENED'; createdAt: string }
+export type InvoiceEvent = {
+  type:
+    | 'CREATED'
+    | 'PAID'
+    | 'REOPENED'
+    | 'REMINDER_SENT'
+    | 'CLIENT_PROMISED'
+    | 'CLIENT_REPORTED_PROBLEM'
+    | 'CLIENT_SAYS_PAID'
+    | 'CLIENT_REPLIED'
+  createdAt: string
+}
 
 /** The history is oldest first. */
 export type InvoiceDetails = { invoice: Invoice; history: InvoiceEvent[] }
+
+export type DueInvoice = Pick<Invoice, 'invoiceId' | 'clientName' | 'work' | 'amountPaise' | 'dueDate'> & {
+  lastEvent: Exclude<InvoiceEvent['type'], 'PAID'>
+}
+
+/** The total also covers late invoices that are waiting for a client and aren't in the list. */
+export type Today = { latePaise: number; invoices: DueInvoice[] }

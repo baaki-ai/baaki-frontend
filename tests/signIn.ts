@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import type { Today } from '../src/types.ts'
 import { pretendBackend } from './pretendBackend.ts'
 
 /** Makes up a new account in the pretend Google window. */
@@ -14,9 +15,12 @@ export async function continueWithGoogle(page: Page) {
 }
 
 /** Signs in as someone who finished their setup, and opens a page from the menu. */
-export async function openWorkspace(page: Page, menuItem: string) {
-  await pretendBackend(page, { setupComplete: true })
+export async function openWorkspace(page: Page, menuItem: string, today?: Today) {
+  await pretendBackend(page, { setupComplete: true, today })
   await page.goto('/sign-in')
   await continueWithGoogle(page)
-  await page.getByRole('link', { name: menuItem }).click()
+  const link = page.getByRole('link', { name: menuItem })
+  await link.click()
+  // Today also lists clients and invoices, so a test could click one there before the next page opens
+  await expect(link).toHaveAttribute('aria-current', 'page')
 }

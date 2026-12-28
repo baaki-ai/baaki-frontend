@@ -1,10 +1,11 @@
 import type { Page, Route } from '@playwright/test'
-import type { Client, Invoice, InvoiceEvent, NewInvoice } from '../src/types.ts'
+import type { Client, Invoice, InvoiceEvent, NewInvoice, Today } from '../src/types.ts'
 
+const nothingToday: Today = { latePaise: 0, invoices: [] }
 const headers = { 'Access-Control-Allow-Origin': '*' }
 
 /** Answers the website's API calls inside the browser, so these tests don't need Java or Postgres. */
-export async function pretendBackend(page: Page, { setupComplete = false } = {}) {
+export async function pretendBackend(page: Page, { setupComplete = false, today = nothingToday } = {}) {
   let account: Record<string, string | boolean | null> = {
     userId: 'test-user',
     email: 'asha@example.com',
@@ -13,6 +14,13 @@ export async function pretendBackend(page: Page, { setupComplete = false } = {})
     tone: setupComplete ? 'gentle' : null,
     setupComplete,
   }
+
+  // Answers set on the page win over this one, so it only stops requests that would reach a real backend
+  await page.context().route('**/api/v1/**', (route) => route.abort())
+
+  await page.route('**/api/v1/today', (route) =>
+    hasToken(route) ? route.fulfill({ headers, json: today }) : route.fulfill({ status: 401, headers }),
+  )
 
   await page.route('**/api/v1/me', async (route) => {
     const request = route.request()
@@ -77,7 +85,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     savedKeys.set(key, details)
     const invoice: NewInvoice = JSON.parse(details)
     const clientName = clients.find((client) => client.clientId === invoice.clientId)!.name
-    invoices.unshift({ ...invoice, invoiceId: key, clientName, status: 'UNPAID', paidOn: null, version: 1 })
+    invoices.unshift({ ...invoice, invoiceId: key, clientName, status: 'UNPAID', paidOn: null, nextCheckOn: '2099-03-02', version: 1 })
     if (loseReply) {
       loseReply = false
       return route.abort()
