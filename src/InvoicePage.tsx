@@ -3,9 +3,10 @@ import { useCallback, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { changeStatus, Conflict, getInvoice, NotFound } from './api'
 import { describeDue, isLate } from './dueDate'
-import { daysLate, formatPaise, formatTime } from './format'
+import { daysLate, formatDate, formatPaise, formatTime } from './format'
 import MessageBox from './MessageBox'
 import type { OpenedMessage } from './openedMessage'
+import ReplyBox from './ReplyBox'
 import type { Invoice, InvoiceDetails, InvoiceEvent } from './types'
 import { useLoaded } from './useLoaded'
 
@@ -18,6 +19,12 @@ const eventNames: Record<InvoiceEvent['type'], string> = {
   CLIENT_REPORTED_PROBLEM: 'Client reported a problem',
   CLIENT_SAYS_PAID: "Client says it's paid",
   CLIENT_REPLIED: 'Client replied',
+}
+
+const waitingReasons: Partial<Record<InvoiceEvent['type'], string>> = {
+  REMINDER_SENT: "You've sent a reminder.",
+  CLIENT_PROMISED: 'They promised to pay.',
+  CLIENT_REPORTED_PROBLEM: 'They reported a problem.',
 }
 
 type InvoicePageProps = { user: User; onMessageOpened: (message: OpenedMessage) => void }
@@ -46,13 +53,22 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
         <>
           <Summary invoice={details.invoice} />
           {details.invoice.status === 'UNPAID' && (
-            <MessageBox
-              user={user}
-              invoice={details.invoice}
-              waiting={isWaiting(details)}
-              onOpened={onMessageOpened}
-              onReload={tryAgain}
-            />
+            <>
+              <MessageBox
+                key={details.invoice.version}
+                user={user}
+                invoice={details.invoice}
+                advice={adviceFor(details)}
+                onOpened={onMessageOpened}
+                onReload={tryAgain}
+              />
+              <ReplyBox
+                user={user}
+                invoiceId={details.invoice.invoiceId}
+                onSaved={setDetails}
+                onReload={tryAgain}
+              />
+            </>
           )}
           <StatusButtons user={user} invoice={details.invoice} onChanged={setDetails} onReload={tryAgain} />
           <h2>What's happened so far</h2>
@@ -70,9 +86,14 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
   )
 }
 
-/** A reminder was sent, and it's too early to send another. */
-function isWaiting({ invoice, history }: InvoiceDetails) {
-  return history.at(-1)?.type === 'REMINDER_SENT' && daysLate(invoice.nextCheckOn) < 0
+/** What to do when it isn't time for another reminder. */
+function adviceFor({ invoice, history }: InvoiceDetails) {
+  const lastEvent = history.at(-1)?.type
+  if (lastEvent === 'CLIENT_SAYS_PAID') return "They say it's paid. If the money is in your bank, mark it as paid."
+
+  const reason = lastEvent && waitingReasons[lastEvent]
+  const waiting = daysLate(invoice.nextCheckOn) < 0
+  return reason && waiting ? `${reason} Check again on ${formatDate(invoice.nextCheckOn)}.` : undefined
 }
 
 function Summary({ invoice }: { invoice: Invoice }) {

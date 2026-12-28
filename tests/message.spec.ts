@@ -83,7 +83,7 @@ test('saves a sent message once, even after a lost reply', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Write another message' })).toBeVisible()
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByRole('listitem')).toContainText(['Invoice added', 'Reminder sent'])
-  expect(backend.savedMessages()).toEqual([{ tone: 'gentle', body: 'Any news?' }])
+  expect(backend.saved()).toEqual([{ tone: 'gentle', body: 'Any news?' }])
 })
 
 test('answering "Not yet" saves nothing and keeps the message', async ({ page }) => {
@@ -94,7 +94,7 @@ test('answering "Not yet" saves nothing and keeps the message', async ({ page })
 
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(message(page)).toHaveValue('Any news?')
-  expect(backend.savedMessages()).toEqual([])
+  expect(backend.saved()).toEqual([])
 })
 
 test('saves nothing when the invoice was paid somewhere else', async ({ page }) => {
@@ -106,7 +106,7 @@ test('saves nothing when the invoice was paid somewhere else', async ({ page }) 
 
   await expect(page.getByText('already marked as paid, so the reminder was not saved')).toBeVisible()
   await expect(page.getByText('Paid on 26 Dec 2026')).toBeVisible()
-  expect(backend.savedMessages()).toEqual([])
+  expect(backend.saved()).toEqual([])
 })
 
 test('asks again when the user comes back later', async ({ page }) => {
@@ -120,7 +120,7 @@ test('asks again when the user comes back later', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Did you send this to Bluepeak Interiors?' })).toContainText('Any news?')
   await page.getByRole('button', { name: 'Yes, I sent it' }).click()
   await expect(page.getByText('Reminder saved')).toBeVisible()
-  expect(backend.savedMessages()).toEqual([{ tone: 'gentle', body: 'Any news?' }])
+  expect(backend.saved()).toEqual([{ tone: 'gentle', body: 'Any news?' }])
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Your clients' })).toBeVisible()

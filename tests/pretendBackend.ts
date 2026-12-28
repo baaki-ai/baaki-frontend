@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
-import type { Client, Drafts, Invoice, InvoiceEvent, NewInvoice, Today } from '../src/types.ts'
+import type { Client, Drafts, Invoice, InvoiceEvent, NewInvoice, Reply, Today } from '../src/types.ts'
+import { daysFromToday } from './dates.ts'
 
 const nothingToday: Today = { latePaise: 0, invoices: [] }
 export const drafts: Drafts = {
@@ -107,7 +108,8 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     return route.fulfill({ status: 201, headers, json: {} })
   })
 
-  await page.route('**/api/v1/invoices/*/messages', (route) => {
+  /** Saves a message or a reply once, and moves the invoice's next check. */
+  function saveFollowUp(route: Route, type: InvoiceEvent['type'], nextCheckOn: string) {
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
     const invoice = invoices.find(({ invoiceId }) => route.request().url().includes(`/${invoiceId}/`))!
     if (invoice.status === 'PAID') return route.fulfill({ status: 409, headers, json: {} })
@@ -116,14 +118,27 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     const key = route.request().headers()['idempotency-key']
     if (!savedKeys.has(key)) {
       savedKeys.set(key, route.request().postData()!)
-      Object.assign(invoice, { nextCheckOn: '2099-01-01', version: invoice.version + 1 })
-      events.push({ type: 'REMINDER_SENT', createdAt: new Date().toISOString() })
+      Object.assign(invoice, { nextCheckOn, version: invoice.version + 1 })
+      events.push({ type, createdAt: new Date().toISOString() })
     }
     if (loseReply) {
       loseReply = false
       return route.abort()
     }
     return route.fulfill({ status: 201, headers, json: { invoice, history: events } })
+  }
+
+  await page.route('**/api/v1/invoices/*/messages', (route) => saveFollowUp(route, 'REMINDER_SENT', '2099-01-01'))
+
+  await page.route('**/api/v1/invoices/*/replies', (route) => {
+    const reply: Reply = route.request().postDataJSON()
+    if (reply.promisedOn === '2062-01-01') {
+      return route.fulfill({ status: 400, headers, json: { errors: { promisedOn: 'must be from today to a year from now' } } })
+    }
+    const today = daysFromToday(0)
+    if (reply.type === 'PROMISE') return saveFollowUp(route, 'CLIENT_PROMISED', reply.promisedOn!)
+    if (reply.type === 'PROBLEM') return saveFollowUp(route, 'CLIENT_REPORTED_PROBLEM', daysFromToday(7))
+    return saveFollowUp(route, reply.type === 'OTHER' ? 'CLIENT_REPLIED' : 'CLIENT_SAYS_PAID', today)
   })
 
   await page.route('**/api/v1/invoices/*/drafts', (route) => {
@@ -150,9 +165,9 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
   })
 
   return {
-    /** The message in every request that was saved. */
-    savedMessages: () => [...savedKeys.values()].map((body) => JSON.parse(body)),
-    /** The next invoice or message is saved, but the connection drops before the reply arrives. */
+    /** Everything that was saved, as it was sent. */
+    saved: () => [...savedKeys.values()].map((body) => JSON.parse(body)),
+    /** The next invoice, message or reply is saved, but the connection drops before the reply arrives. */
     loseNextReply() {
       loseReply = true
     },

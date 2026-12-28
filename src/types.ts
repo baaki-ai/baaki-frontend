@@ -57,6 +57,13 @@ export type Drafts = { tone: Tone; messages: Record<Tone, string> }
 
 export type SentMessage = { tone: Tone; body: string }
 
+/** The date is only for a promise. */
+export type Reply = {
+  type: 'PROMISE' | 'PROBLEM' | 'SAYS_PAID' | 'OTHER'
+  body: string
+  promisedOn: string | null
+}
+
 export type DueInvoice = Pick<Invoice, 'invoiceId' | 'clientName' | 'work' | 'amountPaise' | 'dueDate'> & {
   lastEvent: Exclude<InvoiceEvent['type'], 'PAID'>
 }
