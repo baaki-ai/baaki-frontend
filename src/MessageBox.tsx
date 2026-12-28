@@ -3,7 +3,6 @@ import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { getClients, getDrafts, NotFound } from './api'
 import { contactLink } from './contactLink'
-import { formatDate } from './format'
 import type { OpenedMessage } from './openedMessage'
 import { formatContact } from './phone'
 import ToneField from './ToneField'
@@ -13,16 +12,17 @@ import { useLoaded } from './useLoaded'
 type MessageBoxProps = {
   user: User
   invoice: Invoice
-  waiting: boolean
+  /** Shown instead of the message when it isn't time for one. */
+  advice?: string
   onOpened: (message: OpenedMessage) => void
   onReload: () => void
 }
 
-export default function MessageBox({ user, invoice, waiting, onOpened, onReload }: MessageBoxProps) {
+export default function MessageBox({ user, invoice, advice, onOpened, onReload }: MessageBoxProps) {
   const { invoiceId, clientId } = invoice
   const load = useCallback((user: User) => loadMessage(user, invoiceId, clientId), [invoiceId, clientId])
   const { data, error, tryAgain } = useLoaded(load, user)
-  const [writing, setWriting] = useState(!waiting)
+  const [writing, setWriting] = useState(!advice)
 
   function reload() {
     tryAgain()
@@ -35,7 +35,7 @@ export default function MessageBox({ user, invoice, waiting, onOpened, onReload 
       <h2>Message {invoice.clientName}</h2>
       {!writing ? (
         <>
-          <p>You've sent a reminder. Check again on {formatDate(invoice.nextCheckOn)}.</p>
+          <p>{advice}</p>
           <div>
             <button type="button" className="button secondary" onClick={() => setWriting(true)}>
               Write another message

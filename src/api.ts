@@ -7,6 +7,7 @@ import type {
   Invoice,
   InvoiceDetails,
   NewInvoice,
+  Reply,
   SentMessage,
   Setup,
   Today,
@@ -92,6 +93,16 @@ export async function recordSent(
   message: SentMessage,
 ): Promise<InvoiceDetails> {
   return callApi(user, 'POST', `/api/v1/invoices/${invoiceId}/messages`, message, { 'Idempotency-Key': requestKey })
+}
+
+/** Saves what the client answered. Repeating a request with the same key saves it only once. */
+export async function saveReply(
+  user: User,
+  requestKey: string,
+  invoiceId: string,
+  reply: Reply,
+): Promise<InvoiceDetails> {
+  return callApi(user, 'POST', `/api/v1/invoices/${invoiceId}/replies`, reply, { 'Idempotency-Key': requestKey })
 }
 
 /** Sends the version the user is looking at, so a change made elsewhere isn't overwritten. */
