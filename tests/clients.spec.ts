@@ -51,24 +51,60 @@ test('opens a client with only their invoices', async ({ page }) => {
   await expect(page).toHaveURL('/clients')
 })
 
-test('adds a contact, corrects it and clears it', async ({ page }) => {
+test('adds a phone number, then clears the person', async ({ page }) => {
   await openClient(page, 'Bluepeak Interiors')
   await page.getByRole('button', { name: 'Add contact' }).click()
   await page.getByLabel('Contact person').fill(' Rohan ')
-  await page.getByLabel('Phone or email').fill('12')
+  await expect(country(page)).toHaveText('India (+91)')
+  await page.getByLabel('Phone number').fill('98765 4321')
   await page.getByRole('button', { name: 'Save contact' }).click()
-  await expect(page.getByLabel('Phone or email')).toHaveAccessibleDescription('This must be an email or a phone number')
+  await expect(page.getByLabel('Phone number')).toHaveAccessibleDescription("This isn't a complete number for India")
 
-  await page.getByLabel('Phone or email').fill('98765 43210')
+  await page.getByLabel('Phone number').fill('98765-43210')
   await page.getByRole('button', { name: 'Save contact' }).click()
-  await expect(page.getByText('98765 43210')).toBeVisible()
-  expect(bluepeak).toMatchObject({ contactPerson: 'Rohan', contact: '98765 43210' })
+  await expect(page.getByText('+91 98765 43210')).toBeVisible()
+  expect(bluepeak).toMatchObject({ contactPerson: 'Rohan', contact: '+919876543210' })
 
   await page.getByRole('button', { name: 'Change contact' }).click()
+  await expect(page.getByLabel('Phone number')).toHaveValue('98765 43210')
   await page.getByLabel('Contact person').fill('')
   await page.getByRole('button', { name: 'Save contact' }).click()
   await expect(page.getByRole('button', { name: 'Change contact' })).toBeVisible()
-  expect(bluepeak).toMatchObject({ contactPerson: null, contact: '98765 43210' })
+  expect(bluepeak).toMatchObject({ contactPerson: null, contact: '+919876543210' })
+})
+
+test('saves a number from another country', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await page.getByRole('button', { name: 'Add contact' }).click()
+  await page.getByLabel('Phone number').fill('212 456 7890')
+  await page.getByLabel('Country').selectOption('United States (+1)')
+  await page.getByRole('button', { name: 'Save contact' }).click()
+  await expect(page.getByText('+1 212 456 7890')).toBeVisible()
+  expect(bluepeak.contact).toBe('+12124567890')
+})
+
+test('a pasted country code picks the country', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await page.getByRole('button', { name: 'Add contact' }).click()
+  await page.getByLabel('Phone number').fill('+44 7400 123456')
+
+  await expect(country(page)).toHaveText('United Kingdom (+44)')
+  await expect(page.getByLabel('Phone number')).toHaveValue('7400 123456')
+})
+
+test('saves an email', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await page.getByRole('button', { name: 'Add contact' }).click()
+  await page.getByText('Email', { exact: true }).click()
+  await page.getByLabel('Email (optional)').fill('rohan@')
+  await page.getByRole('button', { name: 'Save contact' }).click()
+  await expect(page.getByLabel('Email (optional)')).toHaveAccessibleDescription("This isn't a complete email address")
+
+  await page.getByLabel('Email (optional)').fill('rohan@bluepeak.in')
+  await page.getByRole('button', { name: 'Save contact' }).click()
+  await page.getByRole('button', { name: 'Change contact' }).click()
+
+  await expect(page.getByLabel('Email (optional)')).toHaveValue('rohan@bluepeak.in')
 })
 
 test('cancelling keeps the old contact', async ({ page }) => {
@@ -158,6 +194,11 @@ test('goes back to the saved tone when saving fails', async ({ page }) => {
 async function openClient(page: Page, name: string) {
   await page.getByRole('link', { name }).click()
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Your clients')
+}
+
+/** The country chosen now. */
+function country(page: Page) {
+  return page.getByLabel('Country').locator('option:checked')
 }
 
 function tone(page: Page, name: string) {

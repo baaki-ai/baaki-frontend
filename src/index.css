@@ -436,6 +436,7 @@ legend {
 }
 
 .field input,
+.field select,
 .field textarea {
   width: 100%;
   padding: 10px 12px;
@@ -444,6 +445,18 @@ legend {
   background: var(--background);
   color: var(--ink);
   font: inherit;
+}
+
+.phone {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: start;
+  gap: 10px;
+}
+
+/* Browsers make this taller than the inputs beside it */
+.field select {
+  height: 48px;
 }
 
 /* Grows with the message where the browser supports it */
@@ -510,7 +523,8 @@ legend {
 
 @media (max-width: 760px) {
   .hero,
-  .columns {
+  .columns,
+  .phone {
     grid-template-columns: 1fr;
   }
 

@@ -75,7 +75,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
     const client = clients.find(({ clientId }) => route.request().url().endsWith(`/${clientId}/contact`))!
     const change = route.request().postDataJSON()
-    if (change.contact === '12') {
+    if (change.contact === 'rohan@') {
       return route.fulfill({ status: 400, headers, json: { errors: { contact: 'must be an email or a phone number' } } })
     }
     Object.assign(client, change)

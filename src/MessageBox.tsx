@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { getClients, getDrafts, NotFound } from './api'
 import { contactLink } from './contactLink'
+import { formatContact } from './phone'
 import ToneField from './ToneField'
 import type { Client, Drafts, Invoice, Tone } from './types'
 import { useLoaded } from './useLoaded'
@@ -98,11 +99,11 @@ function MessageForm({ invoice, drafts, client }: MessageFormProps) {
         <p className="error" role="alert">We couldn't copy it. Select the message and copy it yourself.</p>
       )}
       {link ? (
-        <p className="soft">This opens a message to {client.contact}. Nothing is sent until you press send there.</p>
+        <p className="soft">This opens a message to {formatContact(client.contact!)}. Nothing is sent until you press send there.</p>
       ) : (
         <p className="soft">
           {client.contact
-            ? `To open WhatsApp from here, ${client.contact} needs to be a 10-digit number or start with a country code, such as +44. `
+            ? `We can't open WhatsApp, because ${client.contact} isn't a complete phone number. `
             : 'Add a phone number or email to open WhatsApp or your email app from here. '}
           <Link to={`/clients/${client.clientId}`}>{client.contact ? 'Change contact' : 'Add contact'}</Link>
         </p>
