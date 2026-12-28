@@ -40,6 +40,15 @@ test('lists what each client owes', async ({ page }) => {
   await expect(page.getByRole('listitem')).toHaveText(['Bluepeak InteriorsOwes ₹63,500', 'Kettle & CoOwes nothing'])
 })
 
+test('shows the total from every client who owes money', async ({ page }) => {
+  await pretendInvoices(page, [website, logo, { ...menu, status: 'UNPAID', paidOn: null }], clients)
+  await page.reload()
+
+  await expect(page.getByText('Total owed to you')).toBeVisible()
+  await expect(page.getByText('₹72,500')).toBeVisible()
+  await expect(page.getByText('from 2 clients')).toBeVisible()
+})
+
 test('opens a client with only their invoices', async ({ page }) => {
   await openClient(page, 'Kettle & Co')
 

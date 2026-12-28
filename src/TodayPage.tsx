@@ -2,9 +2,10 @@ import type { User } from 'firebase/auth'
 import { Link } from 'react-router'
 import { getInvoices, getToday } from './api'
 import { describeUnpaid, isLate, isPastDue } from './dueDate'
-import { daysLate, formatDate, formatPaise } from './format'
+import { daysLate, formatDate } from './format'
 import InvoiceLinks from './InvoiceLinks'
 import InvoiceRow from './InvoiceRow'
+import MoneyOwed from './MoneyOwed'
 import type { Account, DueInvoice, Invoice, Today } from './types'
 import { useLoaded } from './useLoaded'
 
@@ -39,6 +40,13 @@ export default function TodayPage({ user, account }: { user: User; account: Acco
         <p role="status">Loading today's list…</p>
       ) : (
         <>
+          {data.totalPaise > 0 && (
+            <MoneyOwed
+              totalPaise={data.totalPaise}
+              clientCount={data.clientCount}
+              latePaise={data.today.latePaise}
+            />
+          )}
           <TodayList today={data.today} />
           {data.comingUp.length > 0 && (
             <>
@@ -55,11 +63,17 @@ export default function TodayPage({ user, account }: { user: User; account: Acco
 /** Coming up is every unpaid invoice to check after today: not late yet, or waiting for the client. The soonest come first. */
 async function loadToday(user: User) {
   const [today, invoices] = await Promise.all([getToday(user), getInvoices(user)])
-  const comingUp = invoices
-    .filter((invoice) => invoice.status === 'UNPAID' && daysLate(invoice.nextCheckOn) < 0)
+  const unpaid = invoices.filter((invoice) => invoice.status === 'UNPAID')
+  const comingUp = unpaid
+    .filter((invoice) => daysLate(invoice.nextCheckOn) < 0)
     .sort((a, b) => a.nextCheckOn.localeCompare(b.nextCheckOn))
     .slice(0, comingUpLimit)
-  return { today, comingUp }
+  return {
+    today,
+    comingUp,
+    totalPaise: unpaid.reduce((total, invoice) => total + invoice.amountPaise, 0),
+    clientCount: new Set(unpaid.map((invoice) => invoice.clientId)).size,
+  }
 }
 
 function describeNextCheck(invoice: Invoice) {
@@ -69,12 +83,6 @@ function describeNextCheck(invoice: Invoice) {
 function TodayList({ today: { latePaise, invoices } }: { today: Today }) {
   return (
     <>
-      {latePaise > 0 && (
-        <div>
-          <p>Late payments</p>
-          <p className="total">{formatPaise(latePaise)}</p>
-        </div>
-      )}
       {invoices.length === 0 ? (
         <>
           <h2>Nobody needs a message today</h2>

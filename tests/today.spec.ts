@@ -37,7 +37,6 @@ test('shows who needs attention, and why', async ({ page }) => {
   const invoices = steps.map(([lastEvent]) => ({ ...invoice, invoiceId: lastEvent, lastEvent }))
   await openWorkspace(page, 'Today', { latePaise: 13550000, invoices })
 
-  await expect(page.getByText('₹1,35,500')).toBeVisible()
   await expect(page.getByRole('listitem')).toHaveText(
     steps.map(([, step]) => `Northline EventsEvent brandingDue on ${formatDate(invoice.dueDate)} · 62 days late${step}₹72,000`),
   )
@@ -61,6 +60,10 @@ test('shows what is coming up, the soonest first', async ({ page }) => {
   await openWorkspace(page, 'Today', { latePaise: 14400000, invoices: [invoice] })
 
   await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible()
+  // Four unpaid invoices of one client. The paid one doesn't count
+  await expect(page.getByText('₹2,88,000')).toBeVisible()
+  await expect(page.getByText('from 1 client', { exact: true })).toBeVisible()
+  await expect(page.getByText('₹1,44,000')).toBeVisible()
   await expect(page.getByRole('listitem')).toContainText([
     'Event branding',
     'Poster',
@@ -76,10 +79,11 @@ test('explains an empty list when nothing is late', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Nobody needs a message today' })).toBeVisible()
   await expect(page.getByText('When an invoice is late, it appears here.')).toBeVisible()
   await expect(page.getByText('Late payments')).toBeHidden()
+  await expect(page.getByText('Total owed to you')).toBeHidden()
 })
 
-test('still shows the late total when every client has been messaged', async ({ page }) => {
-  await pretendInvoices(page, [])
+test('still shows the totals when every client has been messaged', async ({ page }) => {
+  await pretendInvoices(page, [{ ...saved, amountPaise: 2000000, nextCheckOn: '2099-01-01' }])
   await openWorkspace(page, 'Today', { latePaise: 1850000, invoices: [] })
 
   await expect(page.getByText('₹18,500')).toBeVisible()
