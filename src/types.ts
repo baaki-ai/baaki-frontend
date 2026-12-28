@@ -55,6 +55,8 @@ export type InvoiceDetails = { invoice: Invoice; history: InvoiceEvent[] }
 /** The tone is the one to show first. */
 export type Drafts = { tone: Tone; messages: Record<Tone, string> }
 
+export type SentMessage = { tone: Tone; body: string }
+
 export type DueInvoice = Pick<Invoice, 'invoiceId' | 'clientName' | 'work' | 'amountPaise' | 'dueDate'> & {
   lastEvent: Exclude<InvoiceEvent['type'], 'PAID'>
 }

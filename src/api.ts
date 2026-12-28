@@ -7,6 +7,7 @@ import type {
   Invoice,
   InvoiceDetails,
   NewInvoice,
+  SentMessage,
   Setup,
   Today,
   Tone,
@@ -81,6 +82,16 @@ export async function getInvoice(user: User, invoiceId: string): Promise<Invoice
 /** Fails with a Conflict once the invoice is paid. */
 export async function getDrafts(user: User, invoiceId: string): Promise<Drafts> {
   return callApi(user, 'GET', `/api/v1/invoices/${invoiceId}/drafts`)
+}
+
+/** Saves what the user sent. Repeating a request with the same key saves it only once. */
+export async function recordSent(
+  user: User,
+  requestKey: string,
+  invoiceId: string,
+  message: SentMessage,
+): Promise<InvoiceDetails> {
+  return callApi(user, 'POST', `/api/v1/invoices/${invoiceId}/messages`, message, { 'Idempotency-Key': requestKey })
 }
 
 /** Sends the version the user is looking at, so a change made elsewhere isn't overwritten. */

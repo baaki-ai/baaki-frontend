@@ -43,7 +43,7 @@ export default function InvoicePage({ user }: { user: User }) {
         <>
           <Summary invoice={details.invoice} />
           {details.invoice.status === 'UNPAID' && (
-            <MessageBox user={user} invoice={details.invoice} onReload={tryAgain} />
+            <MessageBox user={user} invoice={details.invoice} onSent={setDetails} onReload={tryAgain} />
           )}
           <StatusButtons user={user} invoice={details.invoice} onChanged={setDetails} onReload={tryAgain} />
           <h2>What's happened so far</h2>
