@@ -304,6 +304,20 @@ details p {
   font-weight: 800;
 }
 
+.money {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px clamp(28px, 8vw, 72px);
+  padding: 18px 20px;
+  border-radius: 10px;
+  background: var(--tint);
+}
+
+.money .total {
+  font-size: clamp(30px, 7vw, 40px);
+  line-height: 1.2;
+}
+
 .history {
   margin: 0;
   padding: 0;
