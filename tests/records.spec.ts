@@ -11,13 +11,14 @@ const invoice: Invoice = {
   clientName: 'Bluepeak Interiors',
   work: 'Website design',
   amountPaise: 4500000,
+  owedPaise: 4500000,
   dueDate: daysFromToday(-5),
   status: 'UNPAID',
   paidOn: null,
   nextCheckOn: daysFromToday(-4),
   version: 1,
 }
-const upcoming: Invoice = { ...invoice, invoiceId: '2', clientName: 'Kettle & Co', amountPaise: 995050, dueDate: '2099-03-01' }
+const upcoming: Invoice = { ...invoice, invoiceId: '2', clientName: 'Kettle & Co', amountPaise: 995050, owedPaise: 995050, dueDate: '2099-03-01' }
 const today: Invoice = { ...invoice, invoiceId: '3', clientName: 'Northline', dueDate: daysFromToday(0) }
 const paid: Invoice = { ...invoice, invoiceId: '4', clientName: 'Acme', status: 'PAID', paidOn: '2026-12-26' }
 
@@ -40,6 +41,13 @@ test('shows every invoice, and filters them', async ({ page }) => {
   await expect(rows).toContainText(['Acme'])
   await page.getByText('Unpaid', { exact: true }).click()
   await expect(rows).toContainText(['Bluepeak', 'Kettle', 'Northline'])
+})
+
+test('shows what is still owed of a part-paid invoice', async ({ page }) => {
+  await pretendInvoices(page, [{ ...invoice, owedPaise: 2500000 }])
+  await openWorkspace(page, 'Records')
+
+  await expect(page.getByRole('listitem')).toContainText('₹25,000of ₹45,000')
 })
 
 test('explains an empty list', async ({ page }) => {

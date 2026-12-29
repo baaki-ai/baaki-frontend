@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test'
-import type { Client, Drafts, Invoice, InvoiceEvent, NewInvoice, Reply, Today } from '../src/types.ts'
+import type { Client, Drafts, Invoice, InvoiceEvent, NewInvoice, Payment, Reply, Today } from '../src/types.ts'
 import { daysFromToday } from './dates.ts'
 
 const nothingToday: Today = { latePaise: 0, invoices: [] }
@@ -50,12 +50,23 @@ export async function pretendBackend(page: Page, { setupComplete = false, today 
 export async function pretendInvoices(page: Page, invoices: Invoice[], clients: Client[] = []) {
   const savedKeys = new Map<string, string>()
   const history = new Map<string, InvoiceEvent[]>()
+  const payments = new Map<string, Payment[]>()
   let loseReply = false
 
   function historyOf({ invoiceId }: Invoice) {
     const events = history.get(invoiceId) ?? [{ type: 'CREATED', createdAt: '2026-12-01T10:00:00Z' }]
     history.set(invoiceId, events)
     return events
+  }
+
+  function paymentsOf({ invoiceId, status, amountPaise, paidOn }: Invoice) {
+    const paid = payments.get(invoiceId) ?? (status === 'PAID' ? [{ paymentId: 'p0', amountPaise, paidOn: paidOn! }] : [])
+    payments.set(invoiceId, paid)
+    return paid
+  }
+
+  function detailsOf(invoice: Invoice) {
+    return { invoice, payments: paymentsOf(invoice), history: historyOf(invoice) }
   }
 
   await page.route('**/api/v1/clients', (route) => {
@@ -100,7 +111,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     savedKeys.set(key, details)
     const invoice: NewInvoice = JSON.parse(details)
     const clientName = clients.find((client) => client.clientId === invoice.clientId)!.name
-    invoices.unshift({ ...invoice, invoiceId: key, clientName, status: 'UNPAID', paidOn: null, nextCheckOn: '2099-03-02', version: 1 })
+    invoices.unshift({ ...invoice, invoiceId: key, clientName, owedPaise: invoice.amountPaise, status: 'UNPAID', paidOn: null, nextCheckOn: '2099-03-02', version: 1 })
     if (loseReply) {
       loseReply = false
       return route.abort()
@@ -108,8 +119,8 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     return route.fulfill({ status: 201, headers, json: {} })
   })
 
-  /** Saves a message or a reply once, and moves the invoice's next check. */
-  function saveFollowUp(route: Route, type: InvoiceEvent['type'], nextCheckOn: string) {
+  /** Saves a message, a reply or a payment once, and changes its invoice. */
+  function saveFollowUp(route: Route, type: InvoiceEvent['type'], changes: Partial<Invoice>) {
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
     const invoice = invoices.find(({ invoiceId }) => route.request().url().includes(`/${invoiceId}/`))!
     if (invoice.status === 'PAID') return route.fulfill({ status: 409, headers, json: {} })
@@ -118,27 +129,58 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     const key = route.request().headers()['idempotency-key']
     if (!savedKeys.has(key)) {
       savedKeys.set(key, route.request().postData()!)
-      Object.assign(invoice, { nextCheckOn, version: invoice.version + 1 })
+      Object.assign(invoice, { ...changes, version: invoice.version + 1 })
       events.push({ type, createdAt: new Date().toISOString() })
     }
     if (loseReply) {
       loseReply = false
       return route.abort()
     }
-    return route.fulfill({ status: 201, headers, json: { invoice, history: events } })
+    return route.fulfill({ status: 201, headers, json: detailsOf(invoice) })
   }
 
-  await page.route('**/api/v1/invoices/*/messages', (route) => saveFollowUp(route, 'REMINDER_SENT', '2099-01-01'))
+  await page.route('**/api/v1/invoices/*/messages', (route) => saveFollowUp(route, 'REMINDER_SENT', { nextCheckOn: '2099-01-01' }))
 
   await page.route('**/api/v1/invoices/*/replies', (route) => {
     const reply: Reply = route.request().postDataJSON()
     if (reply.promisedOn === '2062-01-01') {
       return route.fulfill({ status: 400, headers, json: { errors: { promisedOn: 'must be from today to a year from now' } } })
     }
-    const today = daysFromToday(0)
-    if (reply.type === 'PROMISE') return saveFollowUp(route, 'CLIENT_PROMISED', reply.promisedOn!)
-    if (reply.type === 'PROBLEM') return saveFollowUp(route, 'CLIENT_REPORTED_PROBLEM', daysFromToday(7))
-    return saveFollowUp(route, reply.type === 'OTHER' ? 'CLIENT_REPLIED' : 'CLIENT_SAYS_PAID', today)
+    if (reply.type === 'PROMISE') return saveFollowUp(route, 'CLIENT_PROMISED', { nextCheckOn: reply.promisedOn! })
+    if (reply.type === 'PROBLEM') return saveFollowUp(route, 'CLIENT_REPORTED_PROBLEM', { nextCheckOn: daysFromToday(7) })
+    return saveFollowUp(route, reply.type === 'OTHER' ? 'CLIENT_REPLIED' : 'CLIENT_SAYS_PAID', { nextCheckOn: daysFromToday(0) })
+  })
+
+  await page.route('**/api/v1/invoices/*/payments', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    const invoice = invoices.find(({ invoiceId }) => route.request().url().includes(`/${invoiceId}/`))!
+    const { amountPaise, paidOn } = route.request().postDataJSON()
+    const repeated = savedKeys.has(route.request().headers()['idempotency-key'])
+    if (!repeated && invoice.status === 'UNPAID' && amountPaise > invoice.owedPaise) {
+      return route.fulfill({ status: 400, headers, json: { errors: { amountPaise: 'must not be more than what is still owed' } } })
+    }
+    if (repeated || invoice.status === 'PAID') {
+      return route.fulfill({ status: repeated ? 201 : 409, headers, json: repeated ? detailsOf(invoice) : {} })
+    }
+
+    paymentsOf(invoice).push({ paymentId: crypto.randomUUID(), amountPaise, paidOn })
+    const owedPaise = invoice.owedPaise - amountPaise
+    return owedPaise > 0
+      ? saveFollowUp(route, 'PART_PAID', { owedPaise, nextCheckOn: daysFromToday(7) })
+      : saveFollowUp(route, 'PAID', { owedPaise, status: 'PAID', paidOn })
+  })
+
+  await page.route('**/api/v1/invoices/*/payments/*', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    const invoice = invoices.find(({ invoiceId }) => route.request().url().includes(`/${invoiceId}/`))!
+    const paid = paymentsOf(invoice)
+    const undone = paid.findIndex(({ paymentId }) => route.request().url().endsWith(`/${paymentId}`))
+    if (undone < 0) return route.fulfill({ status: 404, headers, json: {} })
+
+    invoice.owedPaise += paid.splice(undone, 1)[0].amountPaise
+    Object.assign(invoice, { status: 'UNPAID', paidOn: null, version: invoice.version + 1 })
+    historyOf(invoice).push({ type: 'REOPENED', createdAt: new Date().toISOString() })
+    return route.fulfill({ headers, json: detailsOf(invoice) })
   })
 
   await page.route('**/api/v1/invoices/*/drafts', (route) => {
@@ -153,28 +195,21 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     const invoice = invoices.find(({ invoiceId }) => route.request().url().endsWith(`/${invoiceId}`))
     if (!invoice) return route.fulfill({ status: 404, headers, json: {} })
 
-    const events = historyOf(invoice)
-    if (route.request().method() === 'PATCH') {
-      const { status, version } = route.request().postDataJSON()
-      if (version !== invoice.version) return route.fulfill({ status: 409, headers, json: {} })
-      const paid = status === 'PAID'
-      Object.assign(invoice, { status, paidOn: paid ? '2026-12-26' : null, version: version + 1 })
-      events.push({ type: paid ? 'PAID' : 'REOPENED', createdAt: new Date().toISOString() })
-    }
     if (route.request().method() === 'PUT') {
       const { version, ...correction } = route.request().postDataJSON()
       if (version !== invoice.version) return route.fulfill({ status: 409, headers, json: {} })
       if (!correction.work.trim()) {
         return route.fulfill({ status: 400, headers, json: { errors: { work: 'must not be blank' } } })
       }
-      Object.assign(invoice, { ...correction, version: version + 1 })
-      events.push({ type: 'CORRECTED', createdAt: new Date().toISOString() })
+      const paidPaise = invoice.amountPaise - invoice.owedPaise
+      Object.assign(invoice, { ...correction, owedPaise: correction.amountPaise - paidPaise, version: version + 1 })
+      historyOf(invoice).push({ type: 'CORRECTED', createdAt: new Date().toISOString() })
     }
     if (route.request().method() === 'DELETE') {
       invoices.splice(invoices.indexOf(invoice), 1)
       return route.fulfill({ status: 204, headers })
     }
-    return route.fulfill({ headers, json: { invoice, history: events } })
+    return route.fulfill({ headers, json: detailsOf(invoice) })
   })
 
   return {
@@ -190,7 +225,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
 function totalUnpaid(invoices: Invoice[], { clientId }: Client) {
   return invoices
     .filter((invoice) => invoice.clientId === clientId && invoice.status === 'UNPAID')
-    .reduce((total, invoice) => total + invoice.amountPaise, 0)
+    .reduce((total, invoice) => total + invoice.owedPaise, 0)
 }
 
 function hasToken(route: Route) {

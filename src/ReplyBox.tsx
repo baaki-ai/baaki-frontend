@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Conflict, InvalidFields, saveReply } from './api'
 import TextField from './TextField'
 import type { InvoiceDetails, Reply } from './types'
+import { useRequestKey } from './useRequestKey'
 
 const meanings: Record<Reply['type'], { name: string; result: string }> = {
   PROMISE: { name: 'They promised a date', result: "Baaki checks the day after, in case it hasn't arrived." },
@@ -70,8 +71,7 @@ function ReplyForm({ onSave, onCancel }: ReplyFormProps) {
   const [body, setBody] = useState('')
   const [type, setType] = useState<Reply['type']>()
   const [promisedOn, setPromisedOn] = useState('')
-  // Every try to save the same reply sends the same key, so the backend saves it once
-  const [attempt, setAttempt] = useState({ key: '', reply: '' })
+  const requestKey = useRequestKey()
   const [wrong, setWrong] = useState<InvalidFields['messages']>({})
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -79,15 +79,11 @@ function ReplyForm({ onSave, onCancel }: ReplyFormProps) {
   async function save(event: FormEvent) {
     event.preventDefault()
     const reply: Reply = { type: type!, body, promisedOn: type === 'PROMISE' ? promisedOn : null }
-    const same = attempt.reply === JSON.stringify(reply)
-    const key = same ? attempt.key : crypto.randomUUID()
-    setAttempt({ key, reply: JSON.stringify(reply) })
-
     setWrong({})
     setFailed(false)
     setSaving(true)
     try {
-      await onSave(key, reply)
+      await onSave(requestKey(reply), reply)
     } catch (e) {
       if (e instanceof InvalidFields) setWrong(e.messages)
       else setFailed(true)

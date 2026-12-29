@@ -6,11 +6,13 @@ type InvoiceRowProps = {
   due: string
   late?: boolean
   amountPaise: number
+  /** The whole invoice, when the amount is only what is still owed. */
+  fullPaise?: number
   nextStep?: string
   note?: string
 }
 
-export default function InvoiceRow({ title, detail, due, late, amountPaise, nextStep, note }: InvoiceRowProps) {
+export default function InvoiceRow({ title, detail, due, late, amountPaise, fullPaise, nextStep, note }: InvoiceRowProps) {
   return (
     <div className="invoice-row">
       <div>
@@ -20,7 +22,10 @@ export default function InvoiceRow({ title, detail, due, late, amountPaise, next
         {nextStep && <span className="next-step">{nextStep}</span>}
         {note && <small>{note}</small>}
       </div>
-      <strong className="amount">{formatPaise(amountPaise)}</strong>
+      <div className="amount">
+        <strong>{formatPaise(amountPaise)}</strong>
+        {fullPaise !== undefined && fullPaise > amountPaise && <small>of {formatPaise(fullPaise)}</small>}
+      </div>
     </div>
   )
 }

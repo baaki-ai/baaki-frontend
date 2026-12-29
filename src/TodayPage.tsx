@@ -12,6 +12,7 @@ import { useLoaded } from './useLoaded'
 /** What to do next, depending on the last thing that happened. */
 const nextSteps: Record<DueInvoice['lastEvent'], string> = {
   CREATED: 'Send a first reminder',
+  PART_PAID: 'Ask for the rest',
   REOPENED: 'Send a reminder',
   REMINDER_SENT: 'No answer yet. Remind them again',
   CLIENT_PROMISED: 'The date they promised has passed',
@@ -71,7 +72,7 @@ async function loadToday(user: User) {
   return {
     today,
     comingUp,
-    totalPaise: unpaid.reduce((total, invoice) => total + invoice.amountPaise, 0),
+    totalPaise: unpaid.reduce((total, invoice) => total + invoice.owedPaise, 0),
     clientCount: new Set(unpaid.map((invoice) => invoice.clientId)).size,
   }
 }
@@ -104,7 +105,8 @@ function TodayList({ today: { latePaise, invoices } }: { today: Today }) {
                     detail={invoice.work}
                     due={describeUnpaid(invoice.dueDate)}
                     late={isPastDue(invoice.dueDate)}
-                    amountPaise={invoice.amountPaise}
+                    amountPaise={invoice.owedPaise}
+                    fullPaise={invoice.amountPaise}
                     nextStep={nextSteps[invoice.lastEvent]}
                   />
                 </Link>

@@ -371,6 +371,22 @@ details p {
   color: var(--ink-soft);
 }
 
+.payments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payments li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
 .clients {
   margin: 0;
   padding: 0;

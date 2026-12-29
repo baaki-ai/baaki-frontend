@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { Client, Invoice } from '../src/types.ts'
+import { daysFromToday } from './dates.ts'
 import { pretendInvoices } from './pretendBackend.ts'
 import { openWorkspace } from './signIn.ts'
 
 let invoice: Invoice
+let backend: Awaited<ReturnType<typeof pretendInvoices>>
 
 test.beforeEach(async ({ page }) => {
   invoice = {
@@ -12,6 +14,7 @@ test.beforeEach(async ({ page }) => {
     clientName: 'Bluepeak Interiors',
     work: 'Website design',
     amountPaise: 4500000,
+    owedPaise: 4500000,
     dueDate: '2099-03-01',
     status: 'UNPAID',
     paidOn: null,
@@ -19,71 +22,101 @@ test.beforeEach(async ({ page }) => {
     version: 1,
   }
   const client: Client = { clientId: 'c1', name: 'Bluepeak Interiors', contactPerson: null, contact: null, tone: null }
-  await pretendInvoices(page, [invoice], [client])
+  backend = await pretendInvoices(page, [invoice], [client])
   await openWorkspace(page, 'Records')
   await page.getByRole('link', { name: 'Website design' }).click()
   await expect(page.getByLabel('Your message')).toBeVisible()
 })
 
-test('marks an invoice as paid, and undoes it', async ({ page }) => {
-  const history = page.getByRole('listitem')
-  await expect(page.getByRole('status')).toHaveText('Due on 1 Mar 2099')
+test('a full payment is ready to save, and closes the invoice', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add a payment' }).click()
+  await expect(page.getByLabel('How much arrived')).toHaveValue('45,000')
+  await expect(page.getByLabel('When did it arrive?')).toHaveValue(daysFromToday(0))
+  await expect(page.getByText('This closes the invoice.')).toBeVisible()
+  await page.getByLabel('When did it arrive?').fill('2026-12-20')
+  await page.getByRole('button', { name: 'Save payment' }).click()
 
-  await page.getByRole('button', { name: 'Mark as paid' }).click()
-  await expect(page.getByRole('dialog', { name: 'Have you received ₹45,000?' })).toBeVisible()
-  await page.getByRole('button', { name: 'Yes, mark as paid' }).click()
-  await expect(page.getByRole('status')).toHaveText('Paid on 26 Dec 2026')
-  await expect(history).toContainText(['Invoice added', 'Marked as paid'])
+  await expect(page.getByText('Paid on 20 Dec 2026')).toBeVisible()
+  await expect(payments(page)).toHaveText(['₹45,000 on 20 Dec 2026Undo'])
+  await expect(history(page)).toContainText(['Invoice added', 'Paid in full'])
+  await expect(page.getByRole('button', { name: 'Add a payment' })).toBeHidden()
 
-  await page.getByRole('button', { name: 'Undo payment' }).click()
-  await expect(page.getByRole('status')).toHaveText('Due on 1 Mar 2099')
-  await expect(history).toContainText(['Invoice added', 'Marked as paid', 'Payment undone'])
-
-  await page.getByRole('link', { name: 'Your records' }).click()
-  await expect(page).toHaveURL('/records')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Due on 1 Mar 2099')).toBeVisible()
+  await expect(payments(page)).toHaveCount(0)
+  await expect(history(page)).toContainText(['Invoice added', 'Paid in full', 'Payment undone'])
 })
 
-test('leaving before the payment is saved still shows it as paid', async ({ page }) => {
-  await page.route('**/api/v1/invoices/*', async (route) => {
-    await new Promise((done) => setTimeout(done, 500))
-    await route.fallback()
-  })
-  await page.getByRole('button', { name: 'Mark as paid' }).click()
-  await page.getByRole('button', { name: 'Yes, mark as paid' }).click()
-  await page.getByRole('link', { name: 'Your records' }).click()
+test('a part-payment leaves the rest owed', async ({ page }) => {
+  await pay(page, '20,000')
 
-  await expect(page.getByRole('listitem')).toContainText('Paid on 26 Dec 2026')
+  await expect(page.getByText('still owed of ₹45,000')).toBeVisible()
+  await expect(page.getByText('₹25,000', { exact: true })).toBeVisible()
+  await expect(page.getByText('They paid part of it. Check again on')).toBeVisible()
+  await expect(history(page)).toContainText(['Invoice added', 'Part of it was paid'])
+
+  await page.getByRole('button', { name: 'Add a payment' }).click()
+  await expect(page.getByLabel('How much arrived')).toHaveValue('25,000')
+  await page.getByRole('button', { name: 'Save payment' }).click()
+
+  await expect(payments(page)).toHaveCount(2)
+  await expect(history(page)).toContainText(['Invoice added', 'Part of it was paid', 'Paid in full'])
 })
 
-test('answering "Not yet" changes nothing', async ({ page }) => {
-  await page.getByRole('button', { name: 'Mark as paid' }).click()
-  await page.getByRole('button', { name: 'Not yet' }).click()
+test('says what will be left, and explains too much', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add a payment' }).click()
+  await page.getByLabel('How much arrived').fill('44,999.50')
+  await expect(page.getByText('₹0.50 will still be owed.')).toBeVisible()
 
-  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByLabel('How much arrived').fill('45,001')
+  await page.getByRole('button', { name: 'Save payment' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('This must not be more than what is still owed')
   expect(invoice.version).toBe(1)
 })
 
-test('shows the latest when the invoice was changed somewhere else', async ({ page }) => {
-  Object.assign(invoice, { status: 'PAID', paidOn: '2026-12-20', version: 2 })
+test('a payment is saved once when the answer gets lost', async ({ page }) => {
+  backend.loseNextReply()
+  await pay(page, '20,000')
+  await expect(page.getByRole('alert')).toContainText("It won't be added twice")
 
-  await page.getByRole('button', { name: 'Mark as paid' }).click()
-  await page.getByRole('button', { name: 'Yes, mark as paid' }).click()
+  await page.getByRole('button', { name: 'Save payment' }).click()
+
+  await expect(payments(page)).toHaveCount(1)
+  expect(invoice.owedPaise).toBe(2500000)
+})
+
+test('leaving before the payment is saved still shows it as paid', async ({ page }) => {
+  await page.route('**/api/v1/invoices/*/payments', async (route) => {
+    await new Promise((done) => setTimeout(done, 500))
+    await route.fallback()
+  })
+  await pay(page, '45,000')
+  await page.getByRole('link', { name: 'Your records' }).click()
+
+  await expect(page.getByRole('listitem')).toContainText('Paid on')
+})
+
+test('shows the latest when the invoice was paid somewhere else', async ({ page }) => {
+  Object.assign(invoice, { status: 'PAID', paidOn: '2026-12-20', owedPaise: 0, version: 2 })
+
+  await pay(page, '45,000')
   await expect(page.getByRole('alert')).toContainText('This invoice was changed somewhere else')
   await page.getByRole('button', { name: 'Show the latest' }).click()
 
-  await expect(page.getByRole('status')).toHaveText('Paid on 20 Dec 2026')
-  await expect(page.getByRole('button', { name: 'Undo payment' })).toBeVisible()
+  await expect(page.getByText('Paid on 20 Dec 2026')).toBeVisible()
   expect(invoice.version).toBe(2)
 })
 
-test('keeps the invoice open when saving fails', async ({ page }) => {
-  await page.route('**/api/v1/invoices/*', (route) => route.abort())
+test('keeps the payment when undoing it fails', async ({ page }) => {
+  await pay(page, '20,000')
+  await expect(payments(page)).toHaveCount(1)
+  await page.route('**/api/v1/invoices/*/payments/*', (route) => route.abort())
 
-  await page.getByRole('button', { name: 'Mark as paid' }).click()
-  await page.getByRole('button', { name: 'Yes, mark as paid' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
 
-  await expect(page.getByRole('alert')).toContainText("We couldn't save this")
-  await expect(page.getByRole('button', { name: 'Mark as paid', exact: true })).toBeEnabled()
+  await expect(page.getByRole('alert')).toContainText("We couldn't undo this")
+  await expect(payments(page)).toHaveCount(1)
 })
 
 test('explains an invoice that cannot be found', async ({ page }) => {
@@ -91,3 +124,17 @@ test('explains an invoice that cannot be found', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: "We couldn't find this invoice" })).toBeVisible()
 })
+
+async function pay(page: Page, amount: string) {
+  await page.getByRole('button', { name: 'Add a payment' }).click()
+  await page.getByLabel('How much arrived').fill(amount)
+  await page.getByRole('button', { name: 'Save payment' }).click()
+}
+
+function payments(page: Page) {
+  return page.getByRole('list', { name: 'Payments' }).getByRole('listitem')
+}
+
+function history(page: Page) {
+  return page.locator('.history li')
+}
