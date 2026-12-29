@@ -62,6 +62,50 @@ test('opens a client with only their invoices', async ({ page }) => {
   await expect(page).toHaveURL('/clients')
 })
 
+test('renames a client, and their invoices show the new name', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await page.getByRole('button', { name: 'Edit name' }).click()
+  await expect(page.getByLabel("Client's name")).toHaveValue('Bluepeak Interiors')
+  await page.getByLabel("Client's name").fill('  ')
+  await page.getByRole('button', { name: 'Save name' }).click()
+  await expect(page.getByRole('alert')).toHaveText('This must not be blank')
+
+  await page.getByLabel("Client's name").fill(' Bluepeak Studio ')
+  await page.getByRole('button', { name: 'Save name' }).click()
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bluepeak Studio')
+  await expect(page.getByText('Owes ₹63,500')).toBeVisible()
+  expect(bluepeak.name).toBe('Bluepeak Studio')
+  await page.getByRole('link', { name: 'Records' }).click()
+  await expect(page.getByRole('listitem').first()).toContainText('Bluepeak Studio')
+})
+
+test('warns about a name another client has, but allows it', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await page.getByRole('button', { name: 'Edit name' }).click()
+  await expect(page.getByText('You already have a client with this name')).toBeHidden()
+
+  await page.getByLabel("Client's name").fill('kettle & co')
+  await expect(page.getByText('You already have a client with this name')).toBeVisible()
+  await page.getByRole('button', { name: 'Save name' }).click()
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('kettle & co')
+})
+
+test('keeps the typed name when saving fails, and Cancel goes back', async ({ page }) => {
+  await openClient(page, 'Bluepeak Interiors')
+  await page.route('**/api/v1/clients/*/name', (route) => route.abort())
+  await page.getByRole('button', { name: 'Edit name' }).click()
+  await page.getByLabel("Client's name").fill('Bluepeak Studio')
+  await page.getByRole('button', { name: 'Save name' }).click()
+  await expect(page.getByRole('alert')).toContainText("We couldn't save this")
+  await expect(page.getByLabel("Client's name")).toHaveValue('Bluepeak Studio')
+
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bluepeak Interiors')
+})
+
 test('adds a phone number, then clears the person', async ({ page }) => {
   await openClient(page, 'Bluepeak Interiors')
   await page.getByRole('button', { name: 'Add contact' }).click()

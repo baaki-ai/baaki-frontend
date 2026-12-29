@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { addClient, addInvoice, Conflict, getClients, InvalidFields } from './api'
 import { amountHelp, parseRupees } from './format'
 import InvoiceFields from './InvoiceFields'
+import { sameName } from './sameName'
 import TextField from './TextField'
 import type { Client } from './types'
 import { useLoaded } from './useLoaded'
@@ -44,7 +45,7 @@ export default function AddInvoicePage({ user }: { user: User }) {
     setSaving(true)
     try {
       const clientId =
-        openedFrom && simplify(form.client) === simplify(openedFrom.name)
+        openedFrom && sameName(form.client, openedFrom.name)
           ? openedFrom.clientId
           : await findOrAddClient(user, form.client)
       await addInvoice(user, requestKey, { clientId, work: form.work, amountPaise, dueDate: form.dueDate })
@@ -99,10 +100,6 @@ export default function AddInvoicePage({ user }: { user: User }) {
 /** Loads the clients again first, because an earlier try may have added this one before failing. */
 async function findOrAddClient(user: User, name: string) {
   const clients = await getClients(user)
-  const known = clients.find((client) => simplify(client.name) === simplify(name))
+  const known = clients.find((client) => sameName(client.name, name))
   return (known ?? (await addClient(user, name.trim()))).clientId
-}
-
-function simplify(name: string) {
-  return name.trim().toLowerCase()
 }

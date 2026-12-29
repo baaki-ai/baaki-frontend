@@ -95,6 +95,16 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     return route.fulfill({ headers, json: client })
   })
 
+  await page.route('**/api/v1/clients/*/name', (route) => {
+    if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    const client = clients.find(({ clientId }) => route.request().url().endsWith(`/${clientId}/name`))!
+    const { name } = route.request().postDataJSON()
+    if (!name) return route.fulfill({ status: 400, headers, json: { errors: { name: 'must not be blank' } } })
+    client.name = name
+    for (const invoice of invoices) if (invoice.clientId === client.clientId) invoice.clientName = name
+    return route.fulfill({ headers, json: client })
+  })
+
   await page.route('**/api/v1/clients/*/contact', (route) => {
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
     const client = clients.find(({ clientId }) => route.request().url().endsWith(`/${clientId}/contact`))!
