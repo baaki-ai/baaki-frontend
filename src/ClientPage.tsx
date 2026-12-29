@@ -2,11 +2,12 @@ import type { User } from 'firebase/auth'
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router'
 import { getClients, getInvoices, NotFound, setClientTone } from './api'
+import ClientName from './ClientName'
 import ContactDetails from './ContactDetails'
 import InvoiceLinks from './InvoiceLinks'
 import Owed from './Owed'
 import { toneNames, tones } from './tones'
-import type { Account, ClientSummary } from './types'
+import type { Account, Client, ClientSummary } from './types'
 import { useAutoSave } from './useAutoSave'
 import { useLoaded } from './useLoaded'
 
@@ -16,6 +17,10 @@ export default function ClientPage({ user, account }: ClientPageProps) {
   const { clientId } = useParams()
   const load = useCallback((user: User) => loadClient(user, clientId!), [clientId])
   const { data, setData, error, tryAgain } = useLoaded(load, user)
+
+  function showSaved(saved: Client) {
+    if (data) setData({ ...data, client: { ...data.client, ...saved } })
+  }
 
   return (
     <main className="page">
@@ -34,13 +39,13 @@ export default function ClientPage({ user, account }: ClientPageProps) {
         <p role="status">Loading the client…</p>
       ) : (
         <>
-          <h1>{data.client.name}</h1>
+          <ClientName user={user} client={data.client} otherNames={data.otherNames} onSaved={showSaved} />
           <Owed paise={data.client.unpaidPaise} />
           <h2>Contact</h2>
           <ContactDetails
             user={user}
             client={data.client}
-            onSaved={(saved) => setData({ ...data, client: { ...data.client, ...saved } })}
+            onSaved={showSaved}
           />
           <h2>Tone</h2>
           <ToneChoice user={user} account={account} client={data.client} />
@@ -61,7 +66,11 @@ async function loadClient(user: User, clientId: string) {
   const [clients, invoices] = await Promise.all([getClients(user), getInvoices(user)])
   const client = clients.find((client) => client.clientId === clientId)
   if (!client) throw new NotFound()
-  return { client, invoices: invoices.filter((invoice) => invoice.clientId === clientId) }
+  return {
+    client,
+    otherNames: clients.filter((other) => other !== client).map((other) => other.name),
+    invoices: invoices.filter((invoice) => invoice.clientId === clientId),
+  }
 }
 
 function ToneChoice({ user, account, client }: ClientPageProps & { client: ClientSummary }) {
