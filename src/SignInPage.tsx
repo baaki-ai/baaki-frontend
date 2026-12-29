@@ -1,10 +1,8 @@
-import { FirebaseError } from 'firebase/app'
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { auth } from './firebase'
-
-const closedByUser = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request']
+import { googleProblem } from './googleProblem'
 
 export default function SignInPage({ isNew }: { isNew: boolean }) {
   const [error, setError] = useState('')
@@ -14,12 +12,7 @@ export default function SignInPage({ isNew }: { isNew: boolean }) {
     try {
       await signInWithPopup(auth, new GoogleAuthProvider())
     } catch (e) {
-      const code = e instanceof FirebaseError ? e.code : ''
-      if (code === 'auth/popup-blocked') {
-        setError('Your browser blocked the Google window. Allow pop-ups for this site and try again.')
-      } else if (!closedByUser.includes(code)) {
-        setError("We couldn't sign you in. Check your connection and try again.")
-      }
+      setError(googleProblem(e))
     }
   }
 
