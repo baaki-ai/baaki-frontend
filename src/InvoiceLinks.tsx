@@ -21,7 +21,8 @@ export default function InvoiceLinks({ invoices, showClient, describeNext }: Inv
               detail={showClient ? invoice.work : undefined}
               due={describeDue(invoice)}
               late={isLate(invoice)}
-              amountPaise={invoice.amountPaise}
+              amountPaise={invoice.status === 'PAID' ? invoice.amountPaise : invoice.owedPaise}
+              fullPaise={invoice.amountPaise}
               note={describeNext?.(invoice)}
             />
           </Link>

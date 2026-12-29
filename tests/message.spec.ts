@@ -11,6 +11,7 @@ const invoice: Invoice = {
   clientName: 'Bluepeak Interiors',
   work: 'Logo & cards',
   amountPaise: 4500000,
+  owedPaise: 4500000,
   dueDate: daysFromToday(-12),
   status: 'UNPAID',
   paidOn: null,

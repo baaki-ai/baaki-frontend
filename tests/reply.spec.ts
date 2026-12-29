@@ -15,6 +15,7 @@ test.beforeEach(async ({ page }) => {
     clientName: 'Bluepeak Interiors',
     work: 'Logo',
     amountPaise: 4500000,
+    owedPaise: 4500000,
     dueDate: daysFromToday(-12),
     status: 'UNPAID',
     paidOn: null,
@@ -55,9 +56,9 @@ test('a reply that says it is paid does not close the invoice', async ({ page })
   await expect(page.getByText("It stays unpaid until you've checked your bank.")).toBeVisible()
   await save(page)
 
-  await expect(page.getByText('If the money is in your bank, mark it as paid.')).toBeVisible()
+  await expect(page.getByText('If the money is in your bank, add the payment.')).toBeVisible()
   await expect(page.getByText('12 days late')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Mark as paid' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add a payment' })).toBeVisible()
 })
 
 test('a problem waits for a week', async ({ page }) => {

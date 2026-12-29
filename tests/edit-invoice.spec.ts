@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
     clientName: 'Bluepeak Interiors',
     work: 'Webiste design',
     amountPaise: 4500050,
+    owedPaise: 4500050,
     dueDate: '2099-03-01',
     status: 'UNPAID',
     paidOn: null,
@@ -71,7 +72,7 @@ test('shows what is wrong and keeps what was typed', async ({ page }) => {
 })
 
 test('never overwrites a change made somewhere else', async ({ page }) => {
-  Object.assign(invoice, { amountPaise: 6000000, version: 2 })
+  Object.assign(invoice, { amountPaise: 6000000, owedPaise: 6000000, version: 2 })
 
   await edit(page, 'Website design', '50,000')
   await expect(page.getByRole('alert')).toContainText('This invoice was changed somewhere else')
@@ -96,10 +97,10 @@ test('a correction does not change what the user is waiting for', async ({ page 
 })
 
 test('a paid invoice cannot be edited', async ({ page }) => {
-  await page.getByRole('button', { name: 'Mark as paid' }).click()
-  await page.getByRole('button', { name: 'Yes, mark as paid' }).click()
+  await page.getByRole('button', { name: 'Add a payment' }).click()
+  await page.getByRole('button', { name: 'Save payment' }).click()
 
-  await expect(page.getByRole('button', { name: 'Undo payment' })).toBeVisible()
+  await expect(page.getByText('Payment saved.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeHidden()
 })
 

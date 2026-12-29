@@ -1,13 +1,14 @@
 import type { User } from 'firebase/auth'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { changeStatus, Conflict, getInvoice, NotFound } from './api'
+import { getInvoice, NotFound } from './api'
 import DeleteInvoice from './DeleteInvoice'
 import { describeDue, isLate } from './dueDate'
 import { daysLate, formatDate, formatPaise, formatTime } from './format'
 import EditInvoice from './EditInvoice'
 import MessageBox from './MessageBox'
 import type { OpenedMessage } from './openedMessage'
+import Payments from './Payments'
 import ReplyBox from './ReplyBox'
 import type { Invoice, InvoiceDetails, InvoiceEvent } from './types'
 import { useLoaded } from './useLoaded'
@@ -15,7 +16,8 @@ import { useLoaded } from './useLoaded'
 const eventNames: Record<InvoiceEvent['type'], string> = {
   CREATED: 'Invoice added',
   CORRECTED: 'Invoice corrected',
-  PAID: 'Marked as paid',
+  PART_PAID: 'Part of it was paid',
+  PAID: 'Paid in full',
   REOPENED: 'Payment undone',
   REMINDER_SENT: 'Reminder sent',
   CLIENT_PROMISED: 'Client promised to pay',
@@ -28,6 +30,7 @@ const waitingReasons: Partial<Record<InvoiceEvent['type'], string>> = {
   REMINDER_SENT: "You've sent a reminder.",
   CLIENT_PROMISED: 'They promised to pay.',
   CLIENT_REPORTED_PROBLEM: 'They reported a problem.',
+  PART_PAID: 'They paid part of it.',
 }
 
 type InvoicePageProps = { user: User; onMessageOpened: (message: OpenedMessage) => void }
@@ -73,7 +76,7 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
               />
             </>
           )}
-          <StatusButtons user={user} invoice={details.invoice} onChanged={setDetails} onReload={tryAgain} />
+          <Payments user={user} details={details} onChanged={setDetails} onReload={tryAgain} />
           <h2>What's happened so far</h2>
           <ol className="history">
             {details.history.map((event) => (
@@ -94,22 +97,23 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
 function adviceFor({ invoice, history }: InvoiceDetails) {
   // A correction doesn't change what the user is waiting for
   const lastEvent = history.findLast(({ type }) => type !== 'CORRECTED')?.type
-  if (lastEvent === 'CLIENT_SAYS_PAID') return "They say it's paid. If the money is in your bank, mark it as paid."
+  if (lastEvent === 'CLIENT_SAYS_PAID') return "They say it's paid. If the money is in your bank, add the payment."
 
   const reason = lastEvent && waitingReasons[lastEvent]
   const waiting = daysLate(invoice.nextCheckOn) < 0
   return reason && waiting ? `${reason} Check again on ${formatDate(invoice.nextCheckOn)}.` : undefined
 }
 
-type InvoiceProps = {
+type SummaryProps = {
   user: User
   invoice: Invoice
   onChanged: (details: InvoiceDetails) => void
   onReload: () => void
 }
 
-function Summary({ user, invoice, onChanged, onReload }: InvoiceProps) {
+function Summary({ user, invoice, onChanged, onReload }: SummaryProps) {
   const [editing, setEditing] = useState(false)
+  const partPaid = invoice.status === 'UNPAID' && invoice.owedPaise < invoice.amountPaise
 
   function finish(details: InvoiceDetails) {
     onChanged(details)
@@ -137,76 +141,18 @@ function Summary({ user, invoice, onChanged, onReload }: InvoiceProps) {
     <>
       <h1>{invoice.work}</h1>
       <p><Link to={`/clients/${invoice.clientId}`}>{invoice.clientName}</Link></p>
-      <p className="total">{formatPaise(invoice.amountPaise)}</p>
+      {partPaid ? (
+        <div>
+          <p className="total">{formatPaise(invoice.owedPaise)}</p>
+          <p className="soft">still owed of {formatPaise(invoice.amountPaise)}</p>
+        </div>
+      ) : (
+        <p className="total">{formatPaise(invoice.amountPaise)}</p>
+      )}
       <p role="status" className={isLate(invoice) ? 'late' : undefined}>{describeDue(invoice)}</p>
       {invoice.status === 'UNPAID' && (
         <div><button type="button" className="button secondary" onClick={() => setEditing(true)}>Edit</button></div>
       )}
-    </>
-  )
-}
-
-function StatusButtons({ user, invoice, onChanged, onReload }: InvoiceProps) {
-  const question = useRef<HTMLDialogElement>(null)
-  const [problem, setProblem] = useState<'failed' | 'changedElsewhere'>()
-  const [saving, setSaving] = useState(false)
-
-  async function save(status: Invoice['status']) {
-    question.current?.close()
-    setProblem(undefined)
-    setSaving(true)
-    try {
-      onChanged(await changeStatus(user, invoice, status))
-    } catch (e) {
-      setProblem(e instanceof Conflict ? 'changedElsewhere' : 'failed')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  function loadLatest() {
-    setProblem(undefined)
-    onReload()
-  }
-
-  if (problem === 'changedElsewhere') {
-    return (
-      <>
-        <p className="error" role="alert">This invoice was changed somewhere else, so nothing was saved.</p>
-        <div><button type="button" className="button primary" onClick={loadLatest}>Show the latest</button></div>
-      </>
-    )
-  }
-
-  return (
-    <>
-      <div>
-        {invoice.status === 'PAID' ? (
-          <button type="button" className="button secondary" disabled={saving} onClick={() => save('UNPAID')}>
-            Undo payment
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="button secondary"
-            disabled={saving}
-            onClick={() => question.current?.showModal()}
-          >
-            Mark as paid
-          </button>
-        )}
-      </div>
-      {problem === 'failed' && (
-        <p className="error" role="alert">We couldn't save this. Check your connection and try again.</p>
-      )}
-      <dialog ref={question} aria-labelledby="question">
-        <h2 id="question">Have you received {formatPaise(invoice.amountPaise)}?</h2>
-        <p>Baaki will treat this invoice as closed. You can undo this later.</p>
-        <div className="actions">
-          <button type="button" className="button primary" onClick={() => save('PAID')}>Yes, mark as paid</button>
-          <button type="button" className="button secondary" onClick={() => question.current?.close()}>Not yet</button>
-        </div>
-      </dialog>
     </>
   )
 }

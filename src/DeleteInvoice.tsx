@@ -44,8 +44,8 @@ export default function DeleteInvoice({ user, invoice }: { user: User; invoice: 
       <dialog ref={question} aria-labelledby="delete-question">
         <h2 id="delete-question">Delete this invoice?</h2>
         <p>
-          {invoice.work}, {formatPaise(invoice.amountPaise)} from {invoice.clientName}. Its history, messages and
-          replies are deleted too. You can't undo this.
+          {invoice.work}, {formatPaise(invoice.amountPaise)} from {invoice.clientName}. Its payments, history,
+          messages and replies are deleted too. You can't undo this.
         </p>
         <div className="actions">
           <button type="button" className="button secondary" onClick={() => question.current?.close()}>Keep it</button>

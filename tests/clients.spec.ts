@@ -9,19 +9,21 @@ const website: Invoice = {
   clientName: 'Bluepeak Interiors',
   work: 'Website design',
   amountPaise: 4500000,
+  owedPaise: 4500000,
   dueDate: '2099-03-01',
   status: 'UNPAID',
   paidOn: null,
   nextCheckOn: '2099-03-02',
   version: 1,
 }
-const logo: Invoice = { ...website, invoiceId: 'i2', work: 'Logo', amountPaise: 1850000 }
+const logo: Invoice = { ...website, invoiceId: 'i2', work: 'Logo', amountPaise: 1850000, owedPaise: 1850000 }
 const menu: Invoice = {
   ...website,
   invoiceId: 'i3',
   clientId: 'c2',
   work: 'Menu design',
   amountPaise: 900000,
+  owedPaise: 900000,
   status: 'PAID',
   paidOn: '2026-12-26',
 }

@@ -22,11 +22,17 @@ export function formatTime(time: string) {
   return shortTime.format(new Date(time))
 }
 
+/** Today in the user's own time zone, as 2027-01-10. */
+export function today() {
+  // Sweden writes dates this way
+  return new Date().toLocaleDateString('sv-SE')
+}
+
 /** Counts calendar days from a date to today. Below zero means the date is still to come. */
 export function daysLate(date: string) {
   const now = new Date()
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
-  return Math.round((today - Date.parse(date)) / dayLength)
+  const thisDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((thisDay - Date.parse(date)) / dayLength)
 }
 
 /** What to show when parseRupees can't read an amount. */

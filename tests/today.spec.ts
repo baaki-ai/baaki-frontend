@@ -10,6 +10,7 @@ const invoice: DueInvoice = {
   clientName: 'Northline Events',
   work: 'Event branding',
   amountPaise: 7200000,
+  owedPaise: 7200000,
   dueDate: daysFromToday(-62),
   lastEvent: 'CREATED',
 }
@@ -27,6 +28,7 @@ test('shows who needs attention, and why', async ({ page }) => {
   await pretendInvoices(page, [])
   const steps: [DueInvoice['lastEvent'], string][] = [
     ['CREATED', 'Send a first reminder'],
+    ['PART_PAID', 'Ask for the rest'],
     ['REOPENED', 'Send a reminder'],
     ['REMINDER_SENT', 'No answer yet. Remind them again'],
     ['CLIENT_PROMISED', 'The date they promised has passed'],
@@ -40,6 +42,17 @@ test('shows who needs attention, and why', async ({ page }) => {
   await expect(page.getByRole('listitem')).toHaveText(
     steps.map(([, step]) => `Northline EventsEvent brandingDue on ${formatDate(invoice.dueDate)} · 62 days late${step}₹72,000`),
   )
+})
+
+test('counts only what is still owed', async ({ page }) => {
+  await pretendInvoices(page, [{ ...saved, owedPaise: 2200000 }])
+  await openWorkspace(page, 'Today', {
+    latePaise: 2200000,
+    invoices: [{ ...invoice, owedPaise: 2200000, lastEvent: 'PART_PAID' }],
+  })
+
+  await expect(page.getByText('Total owed to you').locator('..')).toContainText('₹22,000')
+  await expect(page.getByRole('listitem')).toContainText('Ask for the rest₹22,000of ₹72,000')
 })
 
 test('opens the invoice', async ({ page }) => {
@@ -83,7 +96,7 @@ test('explains an empty list when nothing is late', async ({ page }) => {
 })
 
 test('still shows the totals when every client has been messaged', async ({ page }) => {
-  await pretendInvoices(page, [{ ...saved, amountPaise: 2000000, nextCheckOn: '2099-01-01' }])
+  await pretendInvoices(page, [{ ...saved, owedPaise: 2000000, nextCheckOn: '2099-01-01' }])
   await openWorkspace(page, 'Today', { latePaise: 1850000, invoices: [] })
 
   await expect(page.getByText('₹18,500')).toBeVisible()

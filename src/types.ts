@@ -32,6 +32,8 @@ export type Invoice = {
   clientName: string
   work: string
   amountPaise: number
+  /** What is left after the payments so far. */
+  owedPaise: number
   dueDate: string
   status: 'UNPAID' | 'PAID'
   paidOn: string | null
@@ -43,6 +45,7 @@ export type InvoiceEvent = {
   type:
     | 'CREATED'
     | 'CORRECTED'
+    | 'PART_PAID'
     | 'PAID'
     | 'REOPENED'
     | 'REMINDER_SENT'
@@ -53,8 +56,13 @@ export type InvoiceEvent = {
   createdAt: string
 }
 
-/** The history is oldest first. */
-export type InvoiceDetails = { invoice: Invoice; history: InvoiceEvent[] }
+/** The date is the day the money arrived. */
+export type NewPayment = { amountPaise: number; paidOn: string }
+
+export type Payment = NewPayment & { paymentId: string }
+
+/** Both lists are oldest first. */
+export type InvoiceDetails = { invoice: Invoice; payments: Payment[]; history: InvoiceEvent[] }
 
 /** The tone is the one to show first. */
 export type Drafts = { tone: Tone; messages: Record<Tone, string> }
@@ -68,7 +76,7 @@ export type Reply = {
   promisedOn: string | null
 }
 
-export type DueInvoice = Pick<Invoice, 'invoiceId' | 'clientName' | 'work' | 'amountPaise' | 'dueDate'> & {
+export type DueInvoice = Pick<Invoice, 'invoiceId' | 'clientName' | 'work' | 'amountPaise' | 'owedPaise' | 'dueDate'> & {
   lastEvent: Exclude<InvoiceEvent['type'], 'PAID' | 'CORRECTED'>
 }
 

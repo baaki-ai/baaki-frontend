@@ -8,6 +8,7 @@ import type {
   Invoice,
   InvoiceDetails,
   NewInvoice,
+  NewPayment,
   Reply,
   SentMessage,
   Setup,
@@ -106,12 +107,22 @@ export async function saveReply(
   return callApi(user, 'POST', `/api/v1/invoices/${invoiceId}/replies`, reply, { 'Idempotency-Key': requestKey })
 }
 
-/** Sends the version the user is looking at, so a change made elsewhere isn't overwritten. */
-export async function changeStatus(user: User, invoice: Invoice, status: Invoice['status']): Promise<InvoiceDetails> {
-  return callApi(user, 'PATCH', `/api/v1/invoices/${invoice.invoiceId}`, { status, version: invoice.version })
+/** Closes the invoice once nothing is owed. Repeating a request with the same key saves the payment only once. */
+export async function addPayment(
+  user: User,
+  requestKey: string,
+  invoiceId: string,
+  payment: NewPayment,
+): Promise<InvoiceDetails> {
+  return callApi(user, 'POST', `/api/v1/invoices/${invoiceId}/payments`, payment, { 'Idempotency-Key': requestKey })
 }
 
-/** Sends the version the user is looking at too, for the same reason. */
+/** Opens the invoice again if it was closed. */
+export async function undoPayment(user: User, invoiceId: string, paymentId: string): Promise<InvoiceDetails> {
+  return callApi(user, 'DELETE', `/api/v1/invoices/${invoiceId}/payments/${paymentId}`)
+}
+
+/** Sends the version the user is looking at, so a change made elsewhere isn't overwritten. */
 export async function correctInvoice(user: User, invoice: Invoice, correction: Correction): Promise<InvoiceDetails> {
   return callApi(user, 'PUT', `/api/v1/invoices/${invoice.invoiceId}`, { ...correction, version: invoice.version })
 }
