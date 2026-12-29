@@ -67,6 +67,15 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
           <Payments user={user} details={details} onChanged={setDetails} onReload={tryAgain} />
           <h2>What's happened so far</h2>
           <History events={details.history} />
+          {isLate(details.invoice) && (
+            <>
+              <h2>If they never pay</h2>
+              <p>
+                <Link to={`/records/${details.invoice.invoiceId}/claim-pack`}>Prepare a claim pack</Link>: your records
+                in one PDF, for the government's dispute portal.
+              </p>
+            </>
+          )}
           <DeleteInvoice user={user} invoice={details.invoice} />
         </>
       )}

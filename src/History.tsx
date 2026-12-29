@@ -1,19 +1,7 @@
 import { useState } from 'react'
-import { formatDate, formatTime } from './format'
+import { describeEvent } from './describeEvent'
+import { formatTime } from './format'
 import type { InvoiceEvent } from './types'
-
-const eventNames: Record<InvoiceEvent['type'], string> = {
-  CREATED: 'Invoice added',
-  CORRECTED: 'Invoice corrected',
-  PART_PAID: 'Part of it was paid',
-  PAID: 'Paid in full',
-  REOPENED: 'Payment undone',
-  REMINDER_SENT: 'Reminder sent',
-  CLIENT_PROMISED: 'Client promised to pay',
-  CLIENT_REPORTED_PROBLEM: 'Client reported a problem',
-  CLIENT_SAYS_PAID: "Client says it's paid",
-  CLIENT_REPLIED: 'Client replied',
-}
 
 /** A usual reminder fits, so only longer messages are cut. */
 const longText = 300
@@ -24,10 +12,7 @@ export default function History({ events }: { events: InvoiceEvent[] }) {
     <ol className="history">
       {events.map((event) => (
         <li key={event.createdAt}>
-          <strong>
-            {eventNames[event.type]}
-            {event.promisedOn && ` by ${formatDate(event.promisedOn)}`}
-          </strong>
+          <strong>{describeEvent(event)}</strong>
           <time dateTime={event.createdAt}>{formatTime(event.createdAt)}</time>
           {event.text && <Words text={event.text} />}
         </li>
