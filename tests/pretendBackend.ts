@@ -31,10 +31,21 @@ export async function pretendBackend(page: Page, { setupComplete = false, today 
     hasToken(route) ? route.fulfill({ headers, json: today }) : route.fulfill({ status: 401, headers }),
   )
 
+  let deleted = false
+  await page.route('**/api/v1/me/export', (route) =>
+    hasToken(route)
+      ? route.fulfill({ headers, json: { account, clients: [], invoices: [] } })
+      : route.fulfill({ status: 401, headers }),
+  )
+
   await page.route('**/api/v1/me', async (route) => {
     const request = route.request()
 
     if (!hasToken(route)) return route.fulfill({ status: 401, headers })
+    if (request.method() === 'DELETE') {
+      deleted = true
+      return route.fulfill({ status: 204, headers })
+    }
     if (request.method() === 'PUT') {
       const setup = request.postDataJSON()
       if (!setup.name.trim()) {
@@ -44,6 +55,8 @@ export async function pretendBackend(page: Page, { setupComplete = false, today 
     }
     return route.fulfill({ headers, json: account })
   })
+
+  return { isDeleted: () => deleted }
 }
 
 /** Keeps clients and invoices like the real backend, including saving a repeated request only once. */

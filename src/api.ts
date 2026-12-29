@@ -40,6 +40,16 @@ export async function saveSetup(user: User, setup: Setup): Promise<Account> {
   return callApi(user, 'PUT', '/api/v1/me', setup)
 }
 
+/** Everything the user saved. */
+export async function exportData(user: User): Promise<object> {
+  return callApi(user, 'GET', '/api/v1/me/export')
+}
+
+/** Deletes everything the user saved. Repeating it is fine. */
+export async function deleteAccount(user: User): Promise<void> {
+  return callApi(user, 'DELETE', '/api/v1/me')
+}
+
 /** The most overdue first. */
 export async function getToday(user: User): Promise<Today> {
   return callApi(user, 'GET', '/api/v1/today')
