@@ -119,6 +119,35 @@ test('keeps the payment when undoing it fails', async ({ page }) => {
   await expect(payments(page)).toHaveCount(1)
 })
 
+test('shows what was said, exactly as it was written', async ({ page }) => {
+  backend.addEvent(invoice, 'REMINDER_SENT', 'Hi Rohan,\nany news?')
+  backend.addEvent(invoice, 'CLIENT_PROMISED', '<b>Paying soon</b>', '2099-01-20')
+  await page.reload()
+
+  await expect(history(page)).toContainText([
+    'Invoice added',
+    'Reminder sent',
+    'Client promised to pay by 20 Jan 2099',
+  ])
+  expect(await history(page).nth(1).getByRole('paragraph').innerText()).toBe('Hi Rohan,\nany news?')
+  await expect(history(page).nth(2).getByRole('paragraph')).toHaveText('<b>Paying soon</b>')
+  await expect(history(page).nth(0).getByRole('paragraph')).toHaveCount(0)
+})
+
+test('a long message can be opened and closed', async ({ page }) => {
+  const long = '🙂'.repeat(301)
+  backend.addEvent(invoice, 'CLIENT_REPLIED', 'a'.repeat(300))
+  backend.addEvent(invoice, 'CLIENT_REPLIED', long)
+  await page.reload()
+  const words = history(page).last().getByRole('paragraph')
+  await expect(words).toHaveText('🙂'.repeat(240) + '…')
+
+  await page.getByRole('button', { name: 'Show all' }).click()
+  await expect(words).toHaveText(long)
+  await page.getByRole('button', { name: 'Show less' }).click()
+  await expect(words).toHaveText('🙂'.repeat(240) + '…')
+})
+
 test('explains an invoice that cannot be found', async ({ page }) => {
   await page.goto('/records/unknown')
 

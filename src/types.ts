@@ -54,6 +54,10 @@ export type InvoiceEvent = {
     | 'CLIENT_SAYS_PAID'
     | 'CLIENT_REPLIED'
   createdAt: string
+  /** What the user sent, or what the client replied. */
+  text: string | null
+  /** Only for a promise. */
+  promisedOn: string | null
 }
 
 /** The date is the day the money arrived. */
