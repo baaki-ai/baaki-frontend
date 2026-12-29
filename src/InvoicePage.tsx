@@ -4,27 +4,15 @@ import { Link, useParams } from 'react-router'
 import { getInvoice, NotFound } from './api'
 import DeleteInvoice from './DeleteInvoice'
 import { describeDue, isLate } from './dueDate'
-import { daysLate, formatDate, formatPaise, formatTime } from './format'
+import { daysLate, formatDate, formatPaise } from './format'
 import EditInvoice from './EditInvoice'
+import History from './History'
 import MessageBox from './MessageBox'
 import type { OpenedMessage } from './openedMessage'
 import Payments from './Payments'
 import ReplyBox from './ReplyBox'
 import type { Invoice, InvoiceDetails, InvoiceEvent } from './types'
 import { useLoaded } from './useLoaded'
-
-const eventNames: Record<InvoiceEvent['type'], string> = {
-  CREATED: 'Invoice added',
-  CORRECTED: 'Invoice corrected',
-  PART_PAID: 'Part of it was paid',
-  PAID: 'Paid in full',
-  REOPENED: 'Payment undone',
-  REMINDER_SENT: 'Reminder sent',
-  CLIENT_PROMISED: 'Client promised to pay',
-  CLIENT_REPORTED_PROBLEM: 'Client reported a problem',
-  CLIENT_SAYS_PAID: "Client says it's paid",
-  CLIENT_REPLIED: 'Client replied',
-}
 
 const waitingReasons: Partial<Record<InvoiceEvent['type'], string>> = {
   REMINDER_SENT: "You've sent a reminder.",
@@ -78,14 +66,7 @@ export default function InvoicePage({ user, onMessageOpened }: InvoicePageProps)
           )}
           <Payments user={user} details={details} onChanged={setDetails} onReload={tryAgain} />
           <h2>What's happened so far</h2>
-          <ol className="history">
-            {details.history.map((event) => (
-              <li key={event.createdAt}>
-                <strong>{eventNames[event.type]}</strong>
-                <time dateTime={event.createdAt}>{formatTime(event.createdAt)}</time>
-              </li>
-            ))}
-          </ol>
+          <History events={details.history} />
           <DeleteInvoice user={user} invoice={details.invoice} />
         </>
       )}

@@ -367,6 +367,22 @@ details p {
   background: var(--margin-line);
 }
 
+.history .message {
+  margin-top: 4px;
+}
+
+.text-button {
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--margin-line);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .history time {
   color: var(--ink-soft);
 }

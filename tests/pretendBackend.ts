@@ -54,7 +54,9 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
   let loseReply = false
 
   function historyOf({ invoiceId }: Invoice) {
-    const events = history.get(invoiceId) ?? [{ type: 'CREATED', createdAt: '2026-12-01T10:00:00Z' }]
+    const events = history.get(invoiceId) ?? [
+      { type: 'CREATED', createdAt: '2026-12-01T10:00:00Z', text: null, promisedOn: null },
+    ]
     history.set(invoiceId, events)
     return events
   }
@@ -63,6 +65,10 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     const paid = payments.get(invoiceId) ?? (status === 'PAID' ? [{ paymentId: 'p0', amountPaise, paidOn: paidOn! }] : [])
     payments.set(invoiceId, paid)
     return paid
+  }
+
+  function addEvent(invoice: Invoice, type: InvoiceEvent['type'], text: string | null = null, promisedOn: string | null = null) {
+    historyOf(invoice).push({ type, createdAt: new Date().toISOString(), text, promisedOn })
   }
 
   function detailsOf(invoice: Invoice) {
@@ -125,12 +131,12 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
     const invoice = invoices.find(({ invoiceId }) => route.request().url().includes(`/${invoiceId}/`))!
     if (invoice.status === 'PAID') return route.fulfill({ status: 409, headers, json: {} })
 
-    const events = historyOf(invoice)
     const key = route.request().headers()['idempotency-key']
     if (!savedKeys.has(key)) {
       savedKeys.set(key, route.request().postData()!)
       Object.assign(invoice, { ...changes, version: invoice.version + 1 })
-      events.push({ type, createdAt: new Date().toISOString() })
+      const { body, promisedOn } = route.request().postDataJSON()
+      addEvent(invoice, type, body, promisedOn)
     }
     if (loseReply) {
       loseReply = false
@@ -179,7 +185,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
 
     invoice.owedPaise += paid.splice(undone, 1)[0].amountPaise
     Object.assign(invoice, { status: 'UNPAID', paidOn: null, version: invoice.version + 1 })
-    historyOf(invoice).push({ type: 'REOPENED', createdAt: new Date().toISOString() })
+    addEvent(invoice, 'REOPENED')
     return route.fulfill({ headers, json: detailsOf(invoice) })
   })
 
@@ -203,7 +209,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
       }
       const paidPaise = invoice.amountPaise - invoice.owedPaise
       Object.assign(invoice, { ...correction, owedPaise: correction.amountPaise - paidPaise, version: version + 1 })
-      historyOf(invoice).push({ type: 'CORRECTED', createdAt: new Date().toISOString() })
+      addEvent(invoice, 'CORRECTED')
     }
     if (route.request().method() === 'DELETE') {
       invoices.splice(invoices.indexOf(invoice), 1)
@@ -213,6 +219,7 @@ export async function pretendInvoices(page: Page, invoices: Invoice[], clients: 
   })
 
   return {
+    addEvent,
     /** Everything that was saved, as it was sent. */
     saved: () => [...savedKeys.values()].map((body) => JSON.parse(body)),
     /** The next invoice, message or reply is saved, but the connection drops before the reply arrives. */
